@@ -1,0 +1,4927 @@
+/* Font da Google Fonts:
+   - Italiana: font art déco per il logo e i titoli (ha un solo peso, 400)
+   - Libre Baskerville: font con grazie per tutto il testo (normale, grassetto e corsivo)
+   L'@import deve stare per forza in cima al file, prima di qualsiasi altra regola. */
+@import url("https://fonts.googleapis.com/css2?family=Italiana&family=Libre+Baskerville:ital,wght@0,400;0,700;1,400&display=swap");
+
+/* ============================================================
+   EpiTunes — foglio di stile principale (tema VINTAGE, stile giradischi)
+
+   Questo file va caricato DOPO bootstrap.min.css, così le nostre regole
+   hanno la precedenza su quelle di Bootstrap a parità di selettore.
+
+   Divisione dei compiti:
+   - Bootstrap ci dà il tema scuro, il reset dei browser (reboot),
+     le classi di utilità (d-flex, px-4, rounded-pill...) e lo stile base di form e bottoni.
+   - In questo file c'è tutto il resto: layout, colori del tema, card, player, animazioni.
+
+   Usiamo CSS moderno:
+   - variabili (custom properties) per colori e misure
+   - nesting nativo (le regole annidate con &)
+   - CSS Grid con grid-template-areas per il layout
+   - container queries per adattare le parti alla larghezza del loro contenitore
+   - color-mix() e media query scritte con la sintassi (width < 768px)
+
+   I nomi delle classi sono gli stessi usati nel JavaScript
+   (sidebar, player, card, hero, tracklist): se si cambia un nome qui,
+   va cambiato anche nel JS.
+   ============================================================ */
+
+/* ============================ Variabili ============================ */
+
+/* Le variabili sono definite sull'elemento <html>, che ha l'attributo data-bs-theme="dark".
+   Il selettore :root[data-bs-theme="dark"] è più specifico di quello che usa Bootstrap,
+   quindi i nostri valori vincono sui suoi. */
+:root[data-bs-theme="dark"] {
+  /* Palette EpiTunes — legno, ottone e avorio */
+  --bg-base: #1e1410; /* marrone quasi nero: sfondo generale della pagina */
+  --bg-elev: #2b1d15; /* marrone scuro: sfondo di card e tracklist */
+  --bg-elev-hover: #3a281c; /* marrone medio: card e link al passaggio del mouse */
+  --bg-sidebar: #3b2416; /* noce: colore di base della sidebar */
+  --bg-player: #2a1a10; /* noce scuro: colore di base del player (sotto le venature) */
+  --bg-input: #f3e6c8; /* avorio: sfondo del campo di ricerca */
+  --text-primary: #f3e6c8; /* avorio: testo principale e titoli */
+  --text-secondary: #bfa98a; /* beige: testo secondario (artisti, durate, sottotitoli) */
+  --text-input: #2a1a10; /* marrone scuro: testo scritto nel campo di ricerca */
+  --accent: #c9a227; /* ottone: dettagli, link attivi, bordi e brano in riproduzione */
+  --success: #c9a227; /* ottone: pulsanti play */
+  --danger: #b5432f; /* rosso mattone: cuore dei preferiti ed errori */
+  --border: #5a3d28; /* marrone legno: bordi di card e separatori */
+
+  /* Raggi degli angoli arrotondati: piccolo, medio e grande */
+  --radius-sm: 6px;
+  --radius-md: 10px;
+  --radius-lg: 16px;
+
+  --shadow: 0 6px 24px rgb(0 0 0 / 0.5); /* ombra nera al 50%: copertine e pulsanti in rilievo */
+
+  /* Ottone lucido per i pulsanti play: riflesso chiaro (#f3dd8a) in alto a sinistra,
+     ottone (#c9a227) al centro, bronzo scuro (#7a5c12) sul bordo.
+     È un gradiente, quindi va usato con background e non con background-color. */
+  --brass: radial-gradient(circle at 35% 30%, #f3dd8a, #c9a227 45%, #7a5c12);
+
+  /* Font dei titoli: Italiana; se non si carica, si usa Georgia o un altro font con grazie */
+  --font-display: "Italiana", Georgia, serif;
+
+  /* Venature del legno del player, fatte con tre sfumature sovrapposte
+     (la prima scritta è quella che sta sopra):
+     1. righe scure sottili (nero al 12%) ogni 7px
+     2. righe chiare più rade (bianco al 4%) ogni 17px
+     3. sotto, una sfumatura di noce (#6b4026, #4a2c1a, #5e3720) dall'alto al basso
+     180deg = le righe sono orizzontali */
+  --wood-h:
+    repeating-linear-gradient(180deg, rgb(0 0 0 / 0.12) 0 2px, transparent 2px 7px),
+    repeating-linear-gradient(180deg, rgb(255 255 255 / 0.04) 0 1px, transparent 1px 17px),
+    linear-gradient(180deg, #6b4026, #4a2c1a 40%, #5e3720);
+
+  /* Variabili di Bootstrap: le sovrascriviamo con la nostra palette,
+     così anche i componenti di Bootstrap usano i nostri colori e il nostro font */
+  --bs-body-bg: var(--bg-base); /* sfondo del body */
+  --bs-body-color: var(--text-primary); /* colore del testo */
+  --bs-emphasis-color: var(--text-primary); /* testo "in evidenza" di Bootstrap */
+  --bs-secondary-color: var(--text-secondary); /* testo secondario (es. placeholder) */
+  --bs-border-color: var(--border); /* bordi dei componenti */
+  --bs-body-font-size: 0.8125rem; /* 13px: Libre Baskerville è un font largo, a 14px risultava ingombrante */
+  --bs-body-font-family: "Libre Baskerville", Georgia, serif;
+}
+
+/* ============================ Base ============================ */
+
+/* html e body alti quanto la finestra: serve al layout a griglia qui sotto */
+html,
+body {
+  height: 100%;
+}
+
+/* La pagina intera non scorre: scorrono solo sidebar e main al loro interno,
+   così il player resta sempre fermo in basso */
+body {
+  overflow: hidden;
+}
+
+/* I link prendono il colore del testo intorno e non sono sottolineati
+   (Bootstrap di default li fa blu e sottolineati) */
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+/* Tutti i bottoni mostrano la manina al passaggio del mouse */
+button {
+  cursor: pointer;
+}
+
+/* ============================ Layout 3 zone ============================ */
+
+/* Contenitore principale della pagina, diviso in 3 zone con CSS Grid:
+
+     +-----------+---------------------+
+     |  sidebar  |        main         |
+     +-----------+---------------------+
+     |             player              |
+     +---------------------------------+
+
+   grid-template-areas disegna questa mappa: ogni zona poi si "aggancia"
+   al suo nome con grid-area. */
+.app {
+  display: grid;
+  grid-template-columns: 240px 1fr; /* sidebar larga 240px, il main prende il resto */
+  grid-template-rows: 1fr 90px; /* il contenuto prende tutta l'altezza, il player è alto 90px */
+  grid-template-areas:
+    "sidebar main"
+    "player  player";
+  height: 100vh; /* alta quanto la finestra (per i browser che non conoscono dvh) */
+  height: 100dvh; /* come sopra, ma tiene conto delle barre del browser su mobile */
+}
+
+/* Sidebar a sinistra */
+.sidebar {
+  grid-area: sidebar;
+  background: var(--bg-sidebar);
+  padding: 24px 16px;
+  overflow-y: auto; /* se il contenuto è più alto dello schermo, scorre solo la sidebar */
+  /* ...ma senza barra di scorrimento visibile: si scorre con la rotellina o il trackpad */
+  scrollbar-width: none; /* Firefox */
+
+  &::-webkit-scrollbar {
+    display: none; /* Chrome, Edge, Safari */
+  }
+}
+
+/* Zona centrale con la topbar e il contenuto della pagina */
+.main {
+  grid-area: main;
+  background: linear-gradient(180deg, #1f1f1f 0%, var(--bg-base) 280px);
+  overflow-y: auto; /* scorre solo il main, non tutta la pagina */
+  position: relative;
+  /* Il main è un "container" chiamato main: con @container main (...)
+     card e hero si adattano alla larghezza del main e non a quella della finestra
+     (che comprende anche la sidebar). Le regole sono in fondo, nella sezione Responsive. */
+  container: main / inline-size;
+}
+
+/* ============================ Sidebar ============================ */
+
+/* Logo: disco + nome "EpiTunes" affiancati */
+.brand {
+  display: flex;
+  align-items: center; /* disco e testo allineati al centro in verticale */
+  gap: 10px; /* spazio tra disco e testo */
+  padding: 0 8px 24px 8px;
+  font-weight: 700;
+  font-size: 18px;
+  letter-spacing: 0.5px;
+}
+
+/* Riquadro del logo (stile base). Nel tema vintage, più in basso,
+   diventa un disco in vinile e queste regole vengono in parte sovrascritte. */
+.brand-mark {
+  width: 28px;
+  aspect-ratio: 1; /* altezza uguale alla larghezza: è sempre quadrato */
+  border-radius: 6px;
+  background: var(--accent);
+  color: #000;
+  display: grid;
+  place-items: center; /* centra il contenuto in orizzontale e in verticale */
+  font-weight: 900;
+}
+
+/* Menu di navigazione (Home, Libreria, Impostazioni, Cerca): voci una sotto l'altra */
+.sidebar-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-bottom: 24px;
+
+  /* Ogni link (e il pulsante Impostazioni): icona + testo affiancati */
+  & a,
+  & button {
+    display: flex;
+    align-items: center;
+    gap: 14px;
+    padding: 8px 12px;
+    border-radius: var(--radius-sm);
+    color: var(--text-secondary);
+    font-weight: 600;
+    /* per il <button>: niente bordo e sfondo di default, stesso font e larghezza dei link */
+    width: 100%;
+    border: none;
+    background: transparent;
+    font-family: inherit;
+    font-size: inherit;
+    text-align: left;
+
+    /* Al passaggio del mouse il link si schiarisce */
+    &:hover {
+      color: var(--text-primary);
+      background: var(--bg-elev-hover);
+    }
+
+    /* Link della pagina in cui ci troviamo (classe active nell'HTML) */
+    &.active {
+      color: var(--text-primary);
+      background: var(--bg-elev);
+    }
+  }
+
+  /* Contenitore dell'icona: larghezza fissa, così i testi restano allineati */
+  & .ico {
+    font-size: 18px;
+    width: 22px;
+    text-align: center;
+  }
+}
+
+/* Pulsante "Nuova playlist" nella sidebar, sopra "I tuoi preferiti".
+   Stessa forma dei link del menu (icona + testo), con l'icona + dentro un quadratino
+   tratteggiato in ottone, come il pulsante "New user" dell'header. */
+.btn-new-playlist {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-secondary);
+  font: inherit;
+  font-weight: 600;
+  text-align: left;
+  transition: color 0.15s, background-color 0.15s;
+
+  /* Quadratino dell'icona */
+  & .ico {
+    display: grid;
+    place-items: center;
+    width: 22px;
+    aspect-ratio: 1;
+    border: 1px dashed var(--accent);
+    border-radius: 4px;
+    color: var(--accent);
+    font-size: 16px;
+    transition: background-color 0.15s;
+  }
+
+  /* Al passaggio del mouse: come i link del menu, e il quadratino si riempie di ottone */
+  &:hover {
+    color: var(--text-primary);
+    background: var(--bg-elev-hover);
+
+    & .ico {
+      background: rgb(201 162 39 / 0.15);
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* ============================ Playlist nella sidebar ============================
+   Le crea renderSidebarPlaylists() con i componenti dropdown di Bootstrap
+   (btn, dropdown-toggle, dropdown-menu, form-control). Qui li riportiamo allo stile
+   della sidebar: ogni playlist sembra una voce come quelle dei preferiti, il menu a tendina
+   è in legno scuro e la X compare solo passando con il mouse sulla riga.
+   Tutte le regole partono da #sidebar-playlists, così i componenti Bootstrap
+   usati altrove nel sito non cambiano. */
+#sidebar-playlists {
+  list-style: none;
+  margin: 4px 0 8px;
+  padding: 0 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+
+  /* Riga di una playlist: titolo (che apre il menu) + X */
+  & .dropdown {
+    position: relative;
+    margin: 0 !important; /* annulla mb-1 di Bootstrap: lo spazio lo dà il gap della lista */
+    border-radius: 4px;
+
+    &:hover {
+      background: var(--bg-elev);
+    }
+  }
+
+  /* Titolo della playlist: niente bottone di Bootstrap, solo testo come le voci dei preferiti */
+  & .dropdown-toggle {
+    --bs-btn-padding-x: 8px;
+    --bs-btn-padding-y: 6px;
+    --bs-btn-font-size: 13px;
+    --bs-btn-color: var(--text-secondary);
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-color: var(--text-primary);
+    --bs-btn-hover-bg: transparent;
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-color: var(--text-primary);
+    --bs-btn-active-bg: transparent;
+    --bs-btn-active-border-color: transparent;
+    min-width: 0; /* permette ai titoli lunghi di finire con i puntini */
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-family: inherit;
+    font-weight: 400;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    /* Freccetta del menu: Bootstrap la disegna con un triangolino nel ::after.
+       La trasformiamo in una freccetta sottile in ottone che punta a destra,
+       perché il menu si apre a destra della sidebar */
+    &::after {
+      flex-shrink: 0;
+      margin-left: auto;
+      width: 6px;
+      height: 6px;
+      border: none;
+      border-right: 1.5px solid var(--accent);
+      border-bottom: 1.5px solid var(--accent);
+      rotate: -45deg;
+      transition: translate 0.2s;
+    }
+
+    /* Menu aperto: il titolo diventa ottone e la freccetta si sposta un po' verso il menu */
+    &[aria-expanded="true"] {
+      color: var(--accent);
+
+      &::after {
+        translate: 3px 0;
+      }
+    }
+
+    &:focus-visible {
+      box-shadow: none;
+      outline: 2px solid var(--accent);
+      outline-offset: -2px;
+    }
+  }
+
+  /* X per eliminare: piccola, senza bordo, compare solo con l'hover sulla riga */
+  & .btn-outline-danger {
+    --bs-btn-padding-x: 6px;
+    --bs-btn-padding-y: 2px;
+    --bs-btn-font-size: 11px;
+    --bs-btn-color: var(--text-secondary);
+    --bs-btn-border-color: transparent;
+    --bs-btn-hover-color: var(--danger);
+    --bs-btn-hover-bg: transparent;
+    --bs-btn-hover-border-color: transparent;
+    --bs-btn-active-bg: transparent;
+    --bs-btn-active-color: var(--danger);
+    margin: 0 4px 0 0 !important; /* annulla ms-2 di Bootstrap */
+    flex-shrink: 0;
+    font-family: Arial, sans-serif; /* la X del font con grazie sembra una lettera, non un'icona */
+    opacity: 0;
+    transition: opacity 0.15s, color 0.15s;
+  }
+
+  & .dropdown:hover .btn-outline-danger,
+  & .btn-outline-danger:focus-visible {
+    opacity: 1;
+  }
+
+  /* Menu a tendina con i brani: si apre A DESTRA della sidebar, accanto alla playlist.
+     Il problema: la sidebar scorre (overflow), quindi taglierebbe tutto quello che esce dai suoi bordi.
+     La soluzione: position: fixed (un elemento fixed non viene tagliato dall'overflow dei genitori)
+     senza top e left: così il browser lo lascia dove starebbe normalmente, cioè all'altezza della
+     playlist, e lo spostiamo solo in orizzontale con translate, fino a fuori dalla sidebar.
+     Gli !important servono a battere la posizione che il JavaScript di Bootstrap (Popper)
+     scrive direttamente nello style del menu quando lo apre. */
+  & .dropdown-menu.show {
+    position: fixed !important;
+    inset: auto !important;
+    transform: none !important;
+    /* la playlist parte 20px dentro la sidebar (16px di padding + 4px della lista):
+       240px (larghezza sidebar) - 20px + 8px di distacco = 228px */
+    translate: 228px 0;
+    width: 240px !important; /* annulla w-100: con fixed sarebbe largo come la finestra */
+    max-height: 60vh; /* playlist lunghe: il menu scorre invece di uscire dallo schermo */
+    overflow-y: auto;
+    /* ...ma senza barra di scorrimento visibile: si scorre con la rotellina o il trackpad */
+    scrollbar-width: none; /* Firefox */
+
+    &::-webkit-scrollbar {
+      display: none; /* Chrome, Edge, Safari */
+    }
+    margin: 0 !important;
+    /* la riga della playlist centra in verticale i suoi elementi (align-items: center):
+       senza questa riga anche il menu verrebbe centrato sulla riga, e partirebbe più in alto */
+    align-self: flex-start;
+    z-index: 1060; /* sopra player e topbar */
+  }
+
+  /* Menu a tendina con i brani: legno scuro, bordo color legno, profilo in ottone in alto */
+  & .dropdown-menu {
+    --bs-dropdown-bg: var(--bg-elev);
+    --bs-dropdown-border-color: var(--border);
+    --bs-dropdown-border-radius: 6px;
+    --bs-dropdown-link-color: var(--text-secondary);
+    --bs-dropdown-link-hover-color: var(--text-primary);
+    --bs-dropdown-link-hover-bg: var(--bg-elev-hover);
+    --bs-dropdown-link-active-color: #2a1a10;
+    --bs-dropdown-link-active-bg: var(--accent);
+    --bs-dropdown-font-size: 12px;
+    --bs-dropdown-item-padding-y: 6px;
+    --bs-dropdown-padding-y: 4px;
+    border-top: 2px solid var(--accent);
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.5);
+
+    /* playlist vuota: un messaggio al posto della lista */
+    &:empty::before {
+      content: "Nessun brano: usa il + sulle card";
+      display: block;
+      padding: 8px 12px;
+      font-size: 11px;
+      font-style: italic;
+      color: var(--text-secondary);
+    }
+  }
+
+  /* Campo per il titolo della nuova playlist (compare cliccando "Nuova playlist") */
+  & .playList-title-input {
+    margin-top: 4px;
+    padding: 6px 10px;
+    font-size: 13px;
+    background: rgb(0 0 0 / 0.25);
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    color: var(--text-primary);
+
+    &::placeholder {
+      color: var(--text-secondary);
+      font-style: italic;
+    }
+
+    &:focus {
+      background: rgb(0 0 0 / 0.25);
+      border-color: var(--accent);
+      color: var(--text-primary);
+      box-shadow: 0 0 0 3px rgb(201 162 39 / 0.25);
+    }
+  }
+}
+
+/* Titoli delle sezioni "Le tue playlist" e "I tuoi preferiti": piccoli, maiuscoli e spaziati */
+.sidebar-section-title {
+  text-transform: uppercase;
+  font-size: 11px;
+  letter-spacing: 1px;
+  color: var(--text-secondary);
+  padding: 16px 12px 8px 12px;
+  margin: 0;
+}
+
+/* Lista dei preferiti (#sidebar-favourites), riempita dal JS */
+.sidebar-list {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 0 4px;
+  list-style: none; /* niente pallini */
+  margin: 0;
+
+  & li {
+    padding: 6px 8px;
+    font-size: 13px;
+    color: var(--text-secondary);
+    border-radius: 4px;
+    /* Titoli lunghi: una sola riga, tagliata con i puntini di sospensione (...) */
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+
+    &:hover {
+      color: var(--text-primary);
+      background: var(--bg-elev);
+    }
+  }
+}
+
+/* ============================ Topbar ============================ */
+
+/* Barra in alto nel main. Posizione sticky, flex e padding arrivano
+   dalle classi di Bootstrap nell'HTML (sticky-top, d-flex, px-4, py-3). */
+.topbar {
+  /* Sfondo semitrasparente (70% del colore di base) e sfocato:
+     quando si scorre, il contenuto passa sotto la barra e si intravede sfocato */
+  background: color-mix(in srgb, var(--bg-base) 70%, transparent);
+  backdrop-filter: blur(20px);
+}
+
+/* Bottoni Indietro/Avanti. Sono dei .btn di Bootstrap: invece di riscrivere tutto,
+   cambiamo le variabili che Bootstrap usa per colorare i suoi bottoni. */
+.nav-btn {
+  --bs-btn-bg: rgb(0 0 0 / 0.6); /* sfondo nero al 60% */
+  --bs-btn-color: #fff;
+  --bs-btn-border-width: 0;
+  --bs-btn-hover-bg: rgb(0 0 0 / 0.8); /* più scuro al passaggio del mouse */
+  --bs-btn-hover-color: #fff;
+  --bs-btn-active-bg: rgb(0 0 0 / 0.9); /* ancora più scuro quando si clicca */
+  --bs-btn-active-color: #fff;
+  --bs-btn-font-size: 18px;
+  --bs-btn-line-height: 1;
+  display: inline-grid;
+  place-items: center; /* icona al centro del cerchio */
+  width: 32px;
+  aspect-ratio: 1;
+}
+
+/* Pill "Log in" in alto a destra */
+.user-pill {
+  background: rgb(0 0 0 / 0.6);
+  padding: 6px 12px;
+  font-size: 13px;
+}
+
+/* ============================ Pagine ============================ */
+
+/* Margini interni del contenuto di ogni pagina (home, libreria, ricerca, album, artista, playlist) */
+.page {
+  padding: 16px 24px 32px 24px;
+}
+
+/* Sezioni con titolo + griglia di card (es. "Suggerimenti pop").
+   Nell'HTML e nel JS sono <section class="row"> o <article class="row">.
+   Attenzione: in Bootstrap .row è la riga della sua griglia (flex, margini negativi,
+   padding sui figli) e romperebbe il layout. Qui la "spegniamo":
+   azzeriamo i gutter (gli spazi della griglia di Bootstrap) e la rimettiamo a display: block. */
+section.row,
+article.row {
+  --bs-gutter-x: 0;
+  --bs-gutter-y: 0;
+  display: block;
+  margin-inline: 0; /* toglie i margini negativi a destra e a sinistra */
+  margin-top: 24px; /* spazio tra una sezione e l'altra */
+
+  /* Titolo della sezione */
+  & h2 {
+    margin: 0 0 12px 0;
+    font-size: 22px;
+    font-weight: 700;
+  }
+}
+
+/* Griglia delle card: le colonne si creano da sole in base allo spazio.
+   auto-fill = mette quante più colonne possibile,
+   minmax(180px, 1fr) = ogni colonna è larga almeno 180px e si allarga per riempire la riga. */
+.grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(180px, 1fr));
+  gap: 16px;
+}
+
+/* ============================ Card ============================ */
+
+/* .card esiste già in Bootstrap: invece di combatterla,
+   cambiamo le variabili che Bootstrap usa per disegnarla. */
+.card {
+  --bs-card-bg: var(--bg-elev); /* sfondo marrone scuro */
+  --bs-card-color: var(--text-primary);
+  --bs-card-border-width: 0;
+  --bs-card-border-radius: var(--radius-md);
+  padding: 14px;
+  cursor: pointer;
+  transition: background-color 0.18s ease;
+  /* La card è un "container": dentro la card, 100cqi = larghezza del suo contenuto,
+     cioè il lato della copertina. Serve per centrare il pulsante play sulla copertina
+     qualunque sia la larghezza della card. */
+  container-type: inline-size;
+
+  /* Al passaggio del mouse lo sfondo si schiarisce */
+  &:hover {
+    --bs-card-bg: var(--bg-elev-hover);
+  }
+
+  /* Al passaggio del mouse: la copertina si scurisce... */
+  &:hover .card-image-wrap::after {
+    opacity: 1;
+  }
+
+  /* ...compare il play al centro (con un piccolo ingrandimento)... */
+  &:hover .card-play {
+    opacity: 1;
+    scale: 1;
+  }
+
+  /* ...e compare il cuore */
+  &:hover .card-fav {
+    opacity: 1;
+  }
+}
+
+/* Contenitore della copertina: sempre quadrato */
+.card-image-wrap {
+  position: relative; /* serve al velo scuro (::after) posizionato qui dentro */
+  width: 100%;
+  aspect-ratio: 1 / 1;
+  border-radius: var(--radius-sm);
+  overflow: hidden; /* taglia l'immagine agli angoli arrotondati */
+  margin-bottom: 12px;
+  background: #000; /* nero finché l'immagine non è caricata */
+
+  /* Variante rotonda (per gli artisti) */
+  &.round {
+    border-radius: 50%;
+  }
+
+  /* Le card degli artisti sono sempre rotonde, in tutte le pagine, anche se il JS
+     non aggiunge la classe .round. Le riconosciamo dall'immagine che contengono:
+     - foto da TheAudioDB (getArtistPicture in helper.js), oppure
+     - il disco di riserva placeholderArtist.png (quando la foto non c'è)
+     Le copertine degli album arrivano da iTunes, quindi restano quadrate.
+     In più, nella ricerca, tutta la riga "Artisti" è rotonda. */
+  &:has(img[src*="theaudiodb"], img[src*="placeholderArtist"]),
+  #row-artists & {
+    border-radius: 50%;
+  }
+
+  /* L'immagine riempie il quadrato; object-fit: cover la ritaglia senza deformarla */
+  & img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block; /* toglie lo spazietto che le immagini hanno sotto di default */
+  }
+
+  /* Velo scuro sopra la copertina: invisibile, compare con l'hover sulla card
+     per far risaltare il pulsante play */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0; /* copre tutta la copertina */
+    background: rgb(20 12 8 / 0.45); /* marrone quasi nero al 45% */
+    opacity: 0;
+    transition: opacity 0.2s;
+  }
+}
+
+/* Titolo e artista: una sola riga, tagliata con i puntini se è troppo lunga */
+.card-title,
+.card-sub {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  padding-right: 30px; /* lascia spazio al cuore a destra, così il testo non ci finisce sotto */
+}
+
+/* Titolo del brano */
+.card-title {
+  font-weight: 700;
+  font-size: 14px;
+  margin: 0 0 4px 0;
+}
+
+/* Nome dell'artista */
+.card-sub {
+  color: var(--text-secondary);
+  font-size: 12px;
+  margin: 0;
+}
+
+/* Pulsante play: cerchio avorio semitrasparente al centro della copertina.
+   È invisibile e compare con l'hover sulla card (vedi .card qui sopra). */
+.card-play {
+  position: absolute;
+  z-index: 1; /* sta sopra il velo scuro della copertina */
+  left: 50%;
+  top: calc(14px + 50cqi); /* padding della card + metà del lato della copertina = centro della copertina */
+  translate: -50% -50%; /* sposta indietro di metà della sua misura, così è centrato esattamente */
+  scale: 0.85; /* parte un po' più piccolo e si ingrandisce con l'hover */
+  width: 64px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  padding: 0 0 0 4px; /* il triangolo ▶ sembra centrato solo se spostato un po' a destra */
+  background: rgb(243 230 200 / 0.18); /* avorio al 18%: si vede la copertina sotto */
+  border: 1.5px solid rgb(243 230 200 / 0.55); /* bordo avorio al 55% */
+  backdrop-filter: blur(3px); /* sfoca leggermente la copertina dietro al cerchio (effetto vetro) */
+  color: var(--text-primary);
+  font-size: 26px;
+  opacity: 0;
+  transition: opacity 0.2s, scale 0.2s;
+}
+
+/* Cuore dei preferiti: sotto la copertina, a destra di titolo e artista */
+.card-fav {
+  position: absolute;
+  z-index: 1;
+  right: 12px;
+  bottom: 24px; /* all'altezza di titolo e artista */
+  width: 28px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 18px;
+  opacity: 0; /* invisibile finché il mouse non passa sulla card */
+  transition: opacity 0.2s, color 0.2s;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+
+  /* Brano tra i preferiti (classe is-fav aggiunta dal JS): rosso mattone e sempre visibile */
+  &.is-fav {
+    opacity: 1;
+    color: var(--danger);
+  }
+}
+
+/* Pulsante + (aggiungi a playlist): piccolo cerchio di "vetro scuro" nell'angolo in alto
+   a destra della copertina, come il tasto "Scopri di più" della hero.
+   Il fondo scuro semitrasparente lo rende leggibile su qualsiasi copertina, chiara o scura.
+   È invisibile e compare con l'hover sulla card, come il cuore. */
+.card-plus {
+  position: absolute;
+  z-index: 1; /* sopra il velo scuro della copertina */
+  top: 20px; /* padding della card (14px) + 6px dentro la copertina */
+  right: 20px;
+  width: 28px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  background: rgb(30 20 16 / 0.65); /* marrone scuro al 65% */
+  border: 1px solid rgb(243 230 200 / 0.3); /* filo avorio al 30% */
+  backdrop-filter: blur(4px); /* sfoca la copertina dietro, come un vetro */
+  color: var(--text-primary);
+  font-size: 18px;
+  line-height: 1;
+  opacity: 0; /* invisibile finché il mouse non passa sulla card */
+  transition: opacity 0.2s, color 0.15s, border-color 0.15s;
+
+  /* Al passaggio del mouse sul + diventa ottone */
+  &:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  &:focus-visible {
+    opacity: 1;
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Con l'hover sulla card compare anche il + (come il cuore) */
+.card:hover .card-plus {
+  opacity: 1;
+}
+
+/* ============================ Hero album / artista ============================ */
+
+/* Parte alta delle pagine album, playlist e artista: copertina a sinistra, testi a destra,
+   centrati in verticale rispetto alla copertina */
+.album-hero,
+.playlist-hero,
+.artist-hero {
+  display: flex;
+  gap: 24px;
+  align-items: center;
+  padding: 24px 0 16px 0;
+}
+
+/* Copertina grande dell'album (o foto dell'artista) */
+.album-cover {
+  width: 220px;
+  aspect-ratio: 1;
+  border-radius: var(--radius-md);
+  overflow: hidden;
+  background: #000;
+  box-shadow: var(--shadow);
+  flex-shrink: 0; /* non si rimpicciolisce se il titolo è lungo */
+
+  & img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+}
+
+/* Foto dell'artista nell'hero (un <img> creato da artist.js):
+   stessa misura della copertina degli album, ma rotonda e con gli anelli del vinile */
+.artist-hero > img {
+  width: 220px;
+  aspect-ratio: 1;
+  height: auto;
+  object-fit: cover; /* ritaglia la foto invece di schiacciarla */
+  border-radius: 50%;
+  flex-shrink: 0;
+  margin: 20px; /* spazio per gli anelli, che sono disegnati fuori dalla foto */
+  background: url("../img/placeholderArtist.png") center / cover no-repeat, #1e1410;
+  box-shadow: 0 0 0 10px #111, 0 0 0 12px #3a3a3a, 0 0 0 20px #111, var(--shadow);
+  filter: sepia(0.25) contrast(1.05);
+}
+
+/* Colonna con i testi dell'hero */
+.hero-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  min-width: 0; /* permette ai testi lunghi di andare a capo invece di allargare la riga */
+}
+
+/* Scritta piccola sopra il titolo ("ALBUM" / "ARTISTA") */
+.hero-kicker {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+  font-weight: 700;
+}
+
+/* Titolo grande dell'album o nome dell'artista */
+.hero-title {
+  /* clamp(minimo, ideale, massimo): la dimensione segue la larghezza del main
+     (5cqi = 5% della larghezza del main), ma non scende sotto 28px né supera 56px */
+  font-size: clamp(28px, 5cqi, 56px);
+  font-weight: 900;
+  margin: 0;
+  line-height: 1.2; /* abbastanza spazio per le lettere che scendono sotto la riga (g, p, q) */
+  /* Al massimo due righe, poi i puntini (...): così il blocco dei testi
+     non diventa più alto della copertina che ha accanto */
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* Riga sotto il titolo (artista · anno · numero brani) */
+.hero-sub {
+  color: var(--text-secondary);
+  font-size: 14px;
+  margin: 0;
+}
+
+/* Riga con il play grande e il cuore sotto i testi dell'hero */
+.hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding: 16px 0 24px 0;
+}
+
+/* Quando i pulsanti stanno dentro la colonna dei testi (accanto alla copertina),
+   togliamo lo spazio sotto, così testi e pulsanti restano nell'altezza della copertina */
+.hero-meta .hero-actions {
+  padding: 8px 0 0 0;
+}
+
+/* Play grande (nel tema vintage diventa un cerchio con il bordo in ottone, uguale al cuore: più in basso) */
+.btn-play-big {
+  width: 56px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: var(--success);
+  color: #000;
+  border: none;
+  font-size: 24px;
+}
+
+/* Cuore grande con bordo tondo */
+.btn-fav-big {
+  width: 36px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: transparent;
+  border: 1px solid var(--text-secondary);
+  color: var(--text-secondary);
+  font-size: 18px;
+
+  /* Album/brano tra i preferiti: cuore e bordo rosso mattone */
+  &.is-fav {
+    color: var(--danger);
+    border-color: var(--danger);
+  }
+}
+
+/* ============================ Tracklist ============================ */
+
+/* Lista dei brani di album, artista e playlist */
+.tracklist {
+  margin-top: 8px;
+}
+
+/* Ogni riga è una griglia a 4 colonne:
+   numero (32px) | titolo (tutto lo spazio rimasto) | durata (80px) | pulsanti (cuore e + o X) */
+.track-row {
+  display: grid;
+  grid-template-columns: 32px 1fr 80px 48px;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px;
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: background-color 0.15s;
+
+  &:hover {
+    background: var(--bg-elev);
+  }
+
+  /* Brano in riproduzione (classe is-playing aggiunta dal player nel JS) */
+  &.is-playing {
+    color: var(--success);
+  }
+}
+
+/* Numero del brano */
+.track-num {
+  color: var(--text-secondary);
+  text-align: center;
+}
+
+/* Titolo del brano: una sola riga con i puntini se è lungo */
+.track-title {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Durata, allineata a destra */
+.track-time {
+  color: var(--text-secondary);
+  text-align: right;
+}
+
+/* Cuore della riga */
+.track-fav {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+
+  &.is-fav {
+    color: var(--danger);
+  }
+}
+
+/* + per aggiungere un brano a una playlist (righe di album e artista): è un btn-outline-secondary
+   di Bootstrap. Lo rendiamo come il cuore accanto: niente riquadro, beige, un po' più grande;
+   compare passando sulla riga e diventa ottone passandoci sopra */
+.tracklist .btn-outline-secondary {
+  --bs-btn-padding-x: 4px;
+  --bs-btn-padding-y: 0;
+  --bs-btn-font-size: 20px; /* il + nel font è sottile: lo ingrandiamo come quello delle card */
+  --bs-btn-color: var(--text-secondary);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--accent);
+  --bs-btn-hover-bg: transparent;
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-bg: transparent;
+  --bs-btn-active-color: var(--accent);
+  --bs-btn-active-border-color: transparent;
+  color: var(--text-secondary); /* scritto anche qui, per sicurezza sopra il grigio di Bootstrap */
+  line-height: 1;
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+
+  &:hover {
+    color: var(--accent);
+  }
+
+  &:focus:not(:focus-visible) {
+    box-shadow: none;
+  }
+}
+
+.track-row:hover .btn-outline-secondary,
+.tracklist .btn-outline-secondary:focus-visible {
+  opacity: 1;
+}
+
+/* Schermi touch (niente hover): il + resta sempre visibile */
+@media (hover: none) {
+  .tracklist .btn-outline-secondary {
+    opacity: 1;
+  }
+}
+
+/* X per togliere un brano dalla playlist (pagina playlist): è un btn-outline-danger di Bootstrap,
+   lo rendiamo come la X delle playlist nella sidebar: niente bordo rosso, grigia,
+   compare solo passando sulla riga e diventa rossa passandoci sopra */
+.tracklist .btn-outline-danger {
+  --bs-btn-padding-x: 6px;
+  --bs-btn-padding-y: 2px;
+  --bs-btn-font-size: 13px;
+  --bs-btn-color: var(--text-secondary);
+  --bs-btn-border-color: transparent;
+  --bs-btn-hover-color: var(--danger);
+  --bs-btn-hover-bg: transparent;
+  --bs-btn-hover-border-color: transparent;
+  --bs-btn-active-bg: transparent;
+  --bs-btn-active-color: var(--danger);
+  --bs-btn-active-border-color: transparent;
+  font-family: Arial, sans-serif; /* la X del font con grazie sembra una lettera, non un'icona */
+  opacity: 0;
+  transition: opacity 0.15s, color 0.15s;
+
+  /* niente contorno quando la si clicca; con la tastiera (Tab) il contorno resta */
+  &:focus:not(:focus-visible) {
+    box-shadow: none;
+  }
+}
+
+.track-row:hover .btn-outline-danger,
+.tracklist .btn-outline-danger:focus-visible {
+  opacity: 1;
+}
+
+/* Schermi touch (niente hover): la X resta sempre visibile */
+@media (hover: none) {
+  .tracklist .btn-outline-danger {
+    opacity: 1;
+  }
+}
+
+/* ============================ Search ============================ */
+
+/* Campo di ricerca: è un .form-control di Bootstrap, ma chiaro (avorio)
+   con il testo scuro, come la barra di ricerca di Spotify */
+.search-input {
+  max-width: 480px;
+  padding: 12px 16px;
+  font-size: 14px;
+  background-color: var(--bg-input);
+  color: var(--text-input);
+
+  &::placeholder {
+    color: #757575;
+  }
+
+  /* Quando si clicca nel campo, Bootstrap cambierebbe sfondo e aggiungerebbe un alone blu:
+     teniamo gli stessi colori e togliamo l'alone */
+  &:focus {
+    background-color: var(--bg-input);
+    color: var(--text-input);
+    box-shadow: none;
+  }
+}
+
+/* ============================ Player (generato da common.js) ============================ */
+
+/* Player in basso, diviso in 3 colonne:
+   brano corrente (1 parte) | comandi e barra (2 parti) | volume (1 parte) */
+.player {
+  grid-area: player;
+  background: var(--bg-player);
+  border-top: 1px solid var(--border);
+  padding: 12px 16px;
+  display: grid;
+  grid-template-columns: 1fr 2fr 1fr;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Colonna sinistra: copertina + titolo e artista */
+.player-track {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0; /* permette di tagliare i testi lunghi con i puntini */
+}
+
+/* Copertina piccola del brano in riproduzione */
+.player-cover {
+  width: 56px;
+  aspect-ratio: 1;
+  border-radius: 4px;
+  background: #000;
+  overflow: hidden;
+  flex-shrink: 0;
+
+  & img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+  }
+}
+
+.player-meta {
+  min-width: 0;
+}
+
+/* Titolo e artista nel player: una riga sola, con i puntini se sono lunghi */
+.player-title,
+.player-artist {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  margin: 0;
+}
+
+.player-title {
+  font-size: 13px;
+  font-weight: 600;
+}
+
+.player-artist {
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* Colonna centrale: comandi sopra, barra di avanzamento sotto */
+.player-center {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+}
+
+/* Riga dei comandi (casuale, precedente, play, successivo, ripeti) */
+.player-controls {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+}
+
+/* Comandi secondari: solo l'icona, senza sfondo */
+.btn-ctrl {
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 16px;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+/* Pulsante play/pausa del player (nel tema vintage diventa in ottone, più in basso) */
+.btn-play {
+  width: 36px;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #fff;
+  color: #000;
+  border: none;
+  font-size: 14px;
+}
+
+/* Riga con tempo trascorso | barra | durata totale */
+.player-progress {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  max-width: 600px;
+  font-size: 11px;
+  color: var(--text-secondary);
+}
+
+/* Barra di avanzamento e barra del volume */
+.progress-bar,
+.volume-bar {
+  flex: 1; /* la barra di avanzamento prende tutto lo spazio tra i due tempi */
+  height: 4px;
+  background: #4d4d4d;
+  border-radius: 2px;
+  cursor: pointer;
+  position: relative; /* serve all'area cliccabile (::before) posizionata qui dentro */
+  transition: height 0.15s;
+
+  /* Area cliccabile invisibile: 8px in più sopra e sotto la barra.
+     inset: -8px 0 vuol dire top e bottom a -8px (escono dalla barra), left e right a 0.
+     La barra resta sottile, ma è molto più facile da cliccare.
+     Il clic sul ::before conta come clic sulla barra, quindi il JS funziona senza modifiche
+     (calcola la posizione solo in orizzontale, e la larghezza non cambia). */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: -8px 0;
+  }
+
+  /* Con il mouse sopra la barra si ispessisce un po', per far capire che è cliccabile */
+  &:hover {
+    height: 6px;
+  }
+}
+
+/* Parte riempita della barra: la larghezza (da 0% a 100%) la imposta il JS */
+.progress-fill,
+.volume-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--text-primary);
+  border-radius: 2px;
+}
+
+/* Volume: quando si clicca sulla barra il riempimento scorre fino al punto scelto
+   invece di saltarci di colpo. ease-out = parte veloce e rallenta arrivando. */
+.volume-fill {
+  transition: width 0.25s ease-out;
+}
+
+/* Avanzamento del brano: transizione lineare di 0,25 secondi.
+   Mentre il brano suona il JS aggiorna la larghezza circa 4 volte al secondo
+   (evento timeupdate): con una transizione della stessa durata i piccoli scatti
+   diventano un movimento continuo, senza che la barra resti indietro.
+   Quando si clicca su un punto della barra, il riempimento scorre fino a lì. */
+.progress-fill {
+  transition: width 0.25s linear;
+}
+
+/* --- Trascinamento delle barre (gestito dal JS con gli eventi pointer) ---
+   Mentre si trascina, il JS aggiunge alla barra la classe is-dragging.
+   Non togliamo la transizione: il JS aggiunge la classe già quando si preme il tasto,
+   quindi anche un semplice click perderebbe l'animazione. Così il click scorre fino
+   al punto scelto e, trascinando, il riempimento segue il mouse con un leggero ritardo. */
+
+/* Sul touch screen, trascinare la barra non deve far scorrere la pagina */
+.progress-bar,
+.volume-bar {
+  touch-action: none;
+}
+
+/* Pallino in ottone alla fine del riempimento: compare al passaggio del mouse
+   e durante il trascinamento, per far capire che la barra si può trascinare */
+.progress-fill,
+.volume-fill {
+  position: relative;
+
+  &::after {
+    content: "";
+    position: absolute;
+    right: -6px;
+    top: 50%;
+    translate: 0 -50%;
+    width: 12px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--brass);
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.6);
+    opacity: 0;
+    transition: opacity 0.15s;
+  }
+}
+
+.progress-bar:hover .progress-fill::after,
+.volume-bar:hover .volume-fill::after,
+.is-dragging .progress-fill::after,
+.is-dragging .volume-fill::after {
+  opacity: 1;
+}
+
+/* Con il mouse sopra, il riempimento cambia colore */
+.progress-bar:hover .progress-fill,
+.volume-bar:hover .volume-fill {
+  background: var(--success);
+}
+
+/* Colonna destra: icona e barra del volume, allineate a destra */
+.player-right {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 10px;
+}
+
+/* La barra del volume ha una larghezza fissa di 120px */
+.volume-bar {
+  flex: 0 0 120px;
+}
+
+/* ATTENZIONE: .progress-bar è anche una classe di Bootstrap (le sue barre di avanzamento).
+   Qui annulliamo gli stili di Bootstrap sulla nostra barra del player.
+   Il selettore .player .progress-bar ha due classi, quindi vince su quello di Bootstrap.
+   Non usate il componente .progress di Bootstrap in questo progetto. */
+.player .progress-bar {
+  display: block; /* Bootstrap la mette in flex */
+  color: inherit;
+  text-align: initial;
+  overflow: visible; /* Bootstrap mette hidden, che taglierebbe l'area cliccabile del ::before */
+  transition: height 0.15s; /* si anima solo lo spessore, non la larghezza come in Bootstrap */
+}
+
+/* ============================ Hero della home: artista suggerito ============================
+   Grande banner in cima alla home, come la pagina artista di Apple Music:
+   foto dell'artista sullo sfondo, nome grande in basso a sinistra, pulsanti
+   e, sotto, il carosello "Altri artisti per te".
+   La sezione parte nascosta (hidden) e la mostra home.js quando ha i dati. */
+.home-hero {
+  position: relative;
+  isolation: isolate; /* crea un "livello" a sé: i figli con z-index restano dentro l'hero */
+  overflow: hidden;
+  /* sale sotto la topbar (alta 72px), che è trasparente e sfocata:
+     così la foto si intravede dietro la barra, come nell'esempio */
+  margin-top: -72px;
+  padding: calc(72px + 120px) 24px 24px; /* 120px di spazio per la foto sopra il nome */
+  min-height: 460px;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end; /* nome, pulsanti e altri artisti stanno in basso */
+}
+
+/* Foto dell'artista: occupa la parte destra e sfuma verso sinistra e verso il basso.
+   L'immagine la imposta il JS (style.backgroundImage). */
+.home-hero-bg {
+  position: absolute;
+  z-index: -1; /* dietro ai testi */
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: min(70%, 900px);
+  background: url("../img/placeholderArtist.png") center 25% / cover no-repeat;
+  /* Effetto "foto d'epoca", che nasconde anche la bassa risoluzione delle foto di TheAudioDB:
+     - blur(0.6px): ammorbidisce appena i pixel quadrettati quando la foto viene ingrandita
+     - sepia + saturate + contrast: colori un po' sbiaditi, come una stampa vecchia
+     La grana vera e propria è nel ::after qui sotto. */
+  filter: blur(0.6px) sepia(0.35) saturate(0.85) contrast(1.05);
+  transition: opacity 0.3s; /* dissolvenza quando si cambia artista (vedi .is-changing) */
+  /* Due maschere sovrapposte: la prima sfuma il bordo sinistro, la seconda il fondo.
+     mask-composite: intersect = si vede solo dove sono "piene" tutte e due */
+  -webkit-mask-image:
+    linear-gradient(to right, transparent, #000 45%),
+    linear-gradient(to top, transparent, #000 45%);
+  -webkit-mask-composite: source-in;
+  mask-image:
+    linear-gradient(to right, transparent, #000 45%),
+    linear-gradient(to top, transparent, #000 45%);
+  mask-composite: intersect;
+}
+
+/* Grana della pellicola sopra la foto.
+   Il rumore è generato da un piccolo SVG con il filtro feTurbulence (come la grana della
+   copertina nel player), ripetuto su tutta la foto. È più fitto e più visibile che nel player:
+   i puntini "rompono" i bordi dei pixel ingranditi e l'occhio non nota più la bassa risoluzione.
+   Sta dentro .home-hero-bg, quindi sfuma insieme alla foto (le maschere valgono anche per lui). */
+.home-hero-bg::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='1.1' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  opacity: 0.18; /* intensità della grana: alzala per più grana, abbassala per meno */
+  pointer-events: none;
+}
+
+/* Mentre si cambia artista la foto sparisce un attimo e ricompare con quella nuova */
+.home-hero-bg.is-changing {
+  opacity: 0;
+}
+
+/* Testi e pulsanti in basso a sinistra */
+.home-hero-content {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  max-width: 60%;
+  margin-bottom: 28px;
+}
+
+/* Nome dell'artista: molto grande, in Italiana, con un'ombra per staccarlo dalla foto */
+.home-hero-title {
+  margin: 0;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: clamp(36px, 7cqi, 72px);
+  line-height: 1.1;
+  letter-spacing: 1px;
+  text-shadow: 0 2px 12px rgb(0 0 0 / 0.6);
+}
+
+/* Riga dei pulsanti sotto il nome */
+.home-hero-actions {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+/* "Casuale": cerchio con il bordo in ottone e solo l'icona dello shuffle (niente scritta),
+   come play e cuore delle pagine album e artista */
+.btn-hero-shuffle {
+  display: grid;
+  place-items: center;
+  width: 52px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+  font-size: 20px; /* grandezza dell'icona (è larga 1em) */
+  transition: background-color 0.15s;
+
+  /* Al passaggio del mouse si riempie di ottone tenue */
+  &:hover {
+    background: rgb(201 162 39 / 0.15); /* ottone al 15% */
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: 2px;
+  }
+
+  /* Senza brani dell'artista il tasto è disattivato (lo decide home.js) */
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    background: transparent;
+  }
+}
+
+/* "Scopri di più": pillola scura semitrasparente con il testo e una freccetta,
+   alta quanto il tasto Casuale accanto. Porta alla pagina dell'artista. */
+.btn-hero-more {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 52px; /* stessa altezza del cerchio "Casuale" */
+  padding: 0 20px 0 24px;
+  border-radius: 999px;
+  background: rgb(30 20 16 / 0.6);
+  border: 1px solid rgb(243 230 200 / 0.25);
+  color: var(--text-primary);
+  font-size: 14px;
+  letter-spacing: 1px;
+  backdrop-filter: blur(6px); /* sfoca la foto dietro, così il testo si legge sempre */
+  transition: border-color 0.15s, color 0.15s;
+
+  & .icon {
+    font-size: 16px;
+    transition: translate 0.15s;
+  }
+
+  /* Al passaggio del mouse diventa ottone e la freccetta si sposta un po' a destra */
+  &:hover {
+    border-color: var(--accent);
+    color: var(--accent);
+
+    & .icon {
+      translate: 3px 0;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* --- Altri artisti suggeriti, in fondo all'hero --- */
+.home-hero-artists-title {
+  margin: 0 0 12px;
+  font-family: var(--font-display);
+  font-weight: 400;
+  font-size: 22px;
+  letter-spacing: 1px;
+}
+
+/* Carosello: la fila delle card con una freccia per lato, sovrapposta al bordo.
+   Lo stesso carosello è usato nell'hero (.hero-carousel), nelle righe della home
+   e negli album consigliati della pagina artista (.carousel). */
+.hero-carousel,
+.carousel {
+  position: relative; /* le frecce si posizionano rispetto a questo */
+}
+
+/* Fila delle card: si vedono 6 card alla volta.
+   Ogni colonna è larga (larghezza della fila - 5 spazi) / 6.
+   grid-auto-flow: column = le card si mettono tutte su una riga sola, che scorre di lato.
+   Nelle righe della home e della pagina artista la fila ha anche la classe .grid: grid-template-columns: none
+   annulla le colonne automatiche della .grid normale (quella che va a capo). */
+.hero-artists-track,
+.grid.carousel-track {
+  --gap: 16px;
+  display: grid;
+  grid-template-columns: none;
+  grid-auto-flow: column;
+  grid-auto-columns: calc((100% - 5 * var(--gap)) / 6);
+  gap: var(--gap);
+  overflow-x: auto;
+  scroll-snap-type: x mandatory; /* a fine scorrimento una card si "aggancia" al bordo */
+  scroll-behavior: smooth;
+  scrollbar-width: none; /* niente barra di scorrimento visibile (Firefox) */
+  padding: 6px 0 4px; /* spazio per il sollevamento delle card con l'hover */
+
+  &::-webkit-scrollbar {
+    display: none; /* niente barra di scorrimento visibile (Chrome, Edge, Safari) */
+  }
+
+  & .card {
+    scroll-snap-align: start;
+  }
+}
+
+/* Artista mostrato in questo momento nell'hero: card con il bordo in ottone */
+.hero-artists-track .card.is-active {
+  border-color: var(--accent);
+
+  & .card-title {
+    color: var(--accent);
+  }
+}
+
+/* Frecce ai lati: cerchi scuri a metà altezza delle copertine, sovrapposti al bordo della fila */
+.hero-arrow,
+.carousel-arrow {
+  position: absolute;
+  z-index: 2; /* sopra le card */
+  top: 40%;
+  translate: 0 -50%;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  aspect-ratio: 1;
+  padding: 0;
+  border: 1px solid rgb(243 230 200 / 0.25);
+  border-radius: 50%;
+  background: rgb(30 20 16 / 0.85);
+  color: var(--text-primary);
+  font-size: 20px;
+  box-shadow: 0 4px 12px rgb(0 0 0 / 0.5);
+  transition: color 0.15s, border-color 0.15s, opacity 0.2s;
+
+  &:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+
+  /* all'inizio o alla fine della fila la freccia corrispondente sparisce (disabled lo mette il JS) */
+  &:disabled {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+
+.hero-arrow-prev,
+.carousel-arrow-prev {
+  left: -14px; /* metà fuori dalla fila, come nei caroselli di Spotify */
+}
+
+.hero-arrow-next,
+.carousel-arrow-next {
+  right: -14px;
+}
+
+/* Main stretto (tablet/telefono): la foto prende tutta la larghezza e i testi tutto lo spazio */
+@container main (width < 720px) {
+  .home-hero-bg {
+    width: 100%;
+  }
+
+  .home-hero-content {
+    max-width: none;
+  }
+
+  /* nei caroselli 3 card alla volta invece di 6 */
+  .hero-artists-track,
+  .grid.carousel-track {
+    grid-auto-columns: calc((100% - 2 * var(--gap)) / 3);
+  }
+}
+
+/* ============================ Libreria ============================ */
+
+/* Intestazione della pagina Libreria: usa le classi dell'hero di album/artista
+   (hero-kicker, hero-title, hero-sub), ma senza copertina accanto */
+.library-header {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 24px 0 8px;
+  border-bottom: 1px solid var(--border); /* linea sottile che separa l'intestazione dalle sezioni */
+  margin-bottom: 8px;
+}
+
+/* Messaggio "lista vuota" dentro le sezioni della libreria: allineato a sinistra
+   come le card, invece che centrato come il .empty generico */
+.library .empty {
+  padding: 8px 0 16px;
+  text-align: left;
+  font-style: italic;
+}
+
+/* --- Brani preferiti della Libreria: lista a tendina ---
+   library.js crea una lista di Bootstrap (list-group) dentro #library-favs-wrap,
+   che si apre e si chiude con il pulsante #library-favs-toggle accanto al titolo.
+   Togliamo l'aspetto di Bootstrap e la rendiamo come la tracklist degli album:
+   righe senza riquadri, separate da una linea sottile, evidenziate al passaggio del mouse. */
+
+/* Pulsante accanto al titolo: cerchietto in ottone con la freccetta,
+   che punta in giù da chiuso e in su da aperto (Bootstrap aggiorna aria-expanded) */
+#library-favs-toggle {
+  width: 28px;
+  aspect-ratio: 1;
+  display: inline-grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--accent);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--accent);
+  transition: background-color 0.15s;
+
+  /* la freccetta di Bootstrap (dropdown-toggle), centrata e senza margine */
+  &::after {
+    margin: 0;
+    transition: rotate 0.25s;
+  }
+
+  &[aria-expanded="true"]::after {
+    rotate: 180deg;
+  }
+
+  &:hover {
+    background: rgb(201 162 39 / 0.15); /* ottone al 15%, come play e cuore grandi */
+  }
+
+  &:focus:not(:focus-visible) {
+    box-shadow: none;
+  }
+}
+
+#library-favs-wrap .list-group {
+  --bs-list-group-bg: transparent;
+  --bs-list-group-color: var(--text-primary);
+  --bs-list-group-border-color: var(--bg-elev-hover);
+  --bs-list-group-border-radius: 0;
+  --bs-list-group-action-hover-bg: var(--bg-elev);
+  --bs-list-group-action-hover-color: var(--text-primary);
+  --bs-list-group-action-active-bg: var(--bg-elev-hover);
+  --bs-list-group-action-active-color: var(--text-primary);
+}
+
+/* Riga: copertina | titolo e artista | pulsanti */
+#library-favs-wrap .list-group-item {
+  padding: 8px 12px;
+  border-width: 0 0 1px; /* solo la linea sotto */
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+
+  &:last-child {
+    border-bottom: none;
+  }
+
+  /* copertina piccola con l'ombra, come quella del player */
+  & img {
+    flex: none;
+    box-shadow: var(--shadow);
+  }
+
+  /* titolo come nella tracklist; l'artista è già in beige (card-sub) */
+  & .fw-semibold {
+    font-weight: 700 !important;
+  }
+
+  & .card-sub {
+    font-size: 12px;
+  }
+}
+
+/* --- Pulsanti della riga: play, + e cuore ---
+   Cerchietti con il bordo sottile come i pulsanti del player, al posto di quelli di Bootstrap.
+   Play e + compaiono solo passando sulla riga; il cuore resta sempre (rosso se è tra i preferiti) */
+#library-favs-wrap .list-group-item .btn {
+  --bs-btn-padding-x: 0;
+  --bs-btn-padding-y: 0;
+  --bs-btn-font-size: 14px;
+  --bs-btn-bg: transparent;
+  --bs-btn-color: var(--text-secondary);
+  --bs-btn-border-color: var(--border);
+  --bs-btn-hover-bg: rgb(201 162 39 / 0.15);
+  --bs-btn-hover-color: var(--accent);
+  --bs-btn-hover-border-color: var(--accent);
+  --bs-btn-active-bg: rgb(201 162 39 / 0.25);
+  --bs-btn-active-color: var(--accent);
+  --bs-btn-active-border-color: var(--accent);
+  width: 32px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  background-image: none; /* nessuna sfumatura: solo il bordo */
+  line-height: 1;
+  transition: opacity 0.15s, color 0.15s, border-color 0.15s, background-color 0.15s;
+
+  &:focus:not(:focus-visible) {
+    box-shadow: none;
+  }
+}
+
+/* il + nel font è sottile: lo ingrandiamo un po' */
+#library-favs-wrap .list-group-item .btn[aria-label="Aggiungi a una playlist"] {
+  font-size: 18px;
+}
+
+/* play e + nascosti finché non si passa sulla riga (o ci si arriva con Tab) */
+#library-favs-wrap .list-group-item .btn-outline-secondary {
+  opacity: 0;
+}
+
+#library-favs-wrap .list-group-item:hover .btn-outline-secondary,
+#library-favs-wrap .list-group-item .btn-outline-secondary:focus-visible {
+  opacity: 1;
+}
+
+/* cuore: niente riempimento rosso di Bootstrap, solo cuore e bordo rosso mattone */
+#library-favs-wrap .list-group-item .btn-danger,
+#library-favs-wrap .list-group-item .btn-outline-danger {
+  --bs-btn-color: var(--danger);
+  --bs-btn-border-color: var(--danger);
+  --bs-btn-hover-color: var(--danger);
+  --bs-btn-hover-border-color: var(--danger);
+  --bs-btn-hover-bg: rgb(181 67 47 / 0.15);
+  --bs-btn-active-color: var(--danger);
+  --bs-btn-active-border-color: var(--danger);
+  --bs-btn-active-bg: rgb(181 67 47 / 0.25);
+  font-size: 18px; /* il cuore nel font è piccolo */
+}
+
+/* Schermi touch (niente hover): play e + sempre visibili */
+@media (hover: none) {
+  #library-favs-wrap .list-group-item .btn-outline-secondary {
+    opacity: 1;
+  }
+}
+
+/* ============================ Lista vuota ============================ */
+
+/* Messaggi delle sezioni vuote (es. in Libreria), centrati */
+.empty {
+  padding: 32px;
+  text-align: center;
+  color: var(--text-secondary);
+}
+
+/* ============================ Tema vintage ============================
+   Rifiniture del tema giradischi: legno, ottone, titoli in Italiana.
+   Queste regole stanno dopo quelle base, quindi a parità di selettore
+   le sovrascrivono. Stanno prima della sezione Responsive, così le regole
+   per schermi piccoli possono a loro volta modificarle. */
+
+/* Sidebar in noce scuro liscio (sfumatura da sinistra a destra) con un'ombra interna
+   sul bordo destro, come un pannello di legno. Le venature restano solo nel player. */
+.sidebar {
+  background: linear-gradient(90deg, #2e1c11, #3b2416 60%, #33200f);
+  box-shadow: inset -8px 0 16px rgb(0 0 0 / 0.45);
+}
+
+/* Player come la base di un giradischi: legno con venature e profilo in ottone sopra */
+.player {
+  background: var(--wood-h);
+  border-top: 3px solid var(--accent);
+}
+
+/* Sfondo del main: come una lampada da lettura accesa in una stanza buia.
+   Tre strati sovrapposti (il primo scritto sta sopra):
+   1. cono di luce calda che scende dall'angolo in alto a sinistra
+   2. vignettatura: bordi dell'area in ombra, il centro resta più chiaro
+   3. solchi di un vinile appena accennati, che partono dall'angolo in alto a destra
+   Sotto a tutto c'è il colore di base del tema.
+   Lo sfondo resta fermo mentre il contenuto del main scorre. */
+.main {
+  background:
+    radial-gradient(ellipse 60% 55% at 18% -5%, rgb(255 190 110 / 0.28), transparent 70%),
+    radial-gradient(ellipse 120% 90% at 50% 40%, transparent 55%, rgb(0 0 0 / 0.55) 100%),
+    repeating-radial-gradient(circle at 100% 0, rgb(255 255 255 / 0.018) 0 1px, transparent 1px 5px),
+    var(--bg-base);
+}
+
+/* Nome "EpiTunes" in Italiana */
+.brand {
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 400; /* Italiana ha un solo peso: con il grassetto il browser ne inventerebbe uno finto */
+  letter-spacing: 1px;
+}
+
+/* --- Logo: disco in vinile animato ---
+   Il logo è fatto di due livelli:
+   - il contenitore .brand-mark (lo <span> nell'HTML), invisibile, che gira durante l'hover
+   - il disco vero e proprio, disegnato nel suo ::before, che fa l'ultimo giro "per inerzia"
+     quando il mouse esce
+   Le due rotazioni si sommano: così il disco rallenta piano invece di fermarsi di colpo. */
+.brand-mark {
+  position: relative; /* il ::before si posiziona rispetto a questo */
+  background: none; /* toglie il quadrato giallo dello stile base: il disco è tutto nel ::before */
+  border-radius: 50%; /* così anche l'ombra dell'hover è rotonda */
+  /* Rotazione continua: un giro ogni 1,8 secondi (circa 33 giri al minuto, come un vinile),
+     a velocità costante (linear), all'infinito. Parte in pausa (paused):
+     con l'hover riparte, quando il mouse esce si ferma dove si trova invece di tornare all'inizio. */
+  animation: spin-record 1.8s linear infinite paused;
+  /* Sollevamento e ombra dell'hover appaiono e spariscono gradualmente in 1,2 secondi */
+  transition: scale 1.2s ease-out, box-shadow 1.2s ease-out;
+
+  /* Il disco disegnato: tre sfumature sovrapposte (la prima scritta sta sopra) */
+  &::before {
+    content: ""; /* obbligatorio, altrimenti il ::before non esiste */
+    position: absolute;
+    inset: 0; /* riempie tutto il contenitore */
+    border-radius: 50%;
+    background:
+      /* 1. etichetta in ottone al centro: piena fino al 20% del raggio, poi trasparente */
+      radial-gradient(circle, var(--accent) 0 20%, transparent 21%),
+      /* 2. due riflessi di luce, come su un vero vinile.
+            Servono a far vedere la rotazione: i solchi sono cerchi perfetti
+            e da soli sembrerebbero fermi anche mentre il disco gira */
+      conic-gradient(
+        transparent 0 10%,
+        rgb(255 255 255 / 0.22) 14%,
+        transparent 20% 60%,
+        rgb(255 255 255 / 0.14) 64%,
+        transparent 70%
+      ),
+      /* 3. solchi del vinile: anelli nero e grigio scuro alternati */
+      repeating-radial-gradient(circle, #111 0 2px, #262626 2px 3px);
+    /* Inerzia: quando il mouse esce, il disco fa un ultimo giro in 3,6 secondi rallentando.
+       La curva cubic-bezier parte veloce (circa alla stessa velocità della rotazione)
+       e frena dolcemente fino a fermarsi.
+       Nota: questa animazione parte anche al caricamento della pagina (il mouse non è sul logo),
+       quindi all'apertura il disco fa un giro e si ferma. */
+    animation: spin-down 3.6s cubic-bezier(0.25, 0.46, 0.45, 0.94);
+  }
+}
+
+/* Con il mouse sul logo: il contenitore gira, il disco interno non fa l'inerzia
+   e tutto si solleva leggermente con un'ombra */
+.brand:hover .brand-mark {
+  animation-play-state: running; /* la rotazione riparte da dove si era fermata */
+  scale: 1.12; /* si ingrandisce del 12%, come se il disco si sollevasse dal piatto.
+                  Usiamo scale e non transform, perché transform lo usa già la rotazione */
+  /* Ombra in due strati: nera sotto il disco + un alone tenue in ottone
+     che lo stacca dal legno scuro della sidebar */
+  box-shadow:
+    0 6px 14px rgb(0 0 0 / 0.9),
+    0 0 18px 2px rgb(201 162 39 / 0.45);
+
+  &::before {
+    animation: none; /* durante l'hover l'inerzia è spenta */
+  }
+}
+
+/* Un giro completo: usato per la rotazione continua */
+@keyframes spin-record {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Un giro completo: usato per l'inerzia (la frenata la fa la curva cubic-bezier) */
+@keyframes spin-down {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Accessibilità: chi ha attivato "riduci movimento" nelle impostazioni del sistema
+   non vede né la rotazione né il sollevamento del logo */
+@media (prefers-reduced-motion: reduce) {
+  .brand-mark,
+  .brand-mark::before,
+  .brand:hover .brand-mark {
+    animation: none;
+    transition: none;
+  }
+}
+
+/* Link attivo della sidebar: testo in ottone su sfondo scurito */
+.sidebar-nav a.active {
+  background: rgb(0 0 0 / 0.3);
+  color: var(--accent);
+}
+
+/* Titoli "Le tue playlist" e "I tuoi preferiti" in ottone */
+.sidebar-section-title {
+  color: var(--accent);
+}
+
+/* Titoli "Le tue playlist" e "I tuoi preferiti" con la loro iconcina a sinistra */
+.sidebar-section-title {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+
+  & .ico {
+    display: grid;
+    place-items: center;
+    font-size: 15px; /* grandezza dell'icona (è larga 1em) */
+  }
+}
+
+/* Il titolo è un link alla relativa sezione della Libreria:
+   resta in ottone come prima, al passaggio del mouse si schiarisce */
+.sidebar-section-title a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: inherit;
+  text-decoration: none;
+  transition: color 0.15s;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+/* Arrivando da un link (#row-library-...), la sezione si ferma sotto la topbar invece di finirci sotto */
+.library .row {
+  scroll-margin-top: 80px;
+}
+
+/* Titoli delle sezioni e titolo grande di album/artista in Italiana (art déco) */
+section.row h2,
+article.row h2,
+.hero-title {
+  font-family: var(--font-display);
+  font-weight: 400; /* Italiana ha un solo peso: niente grassetto finto */
+  letter-spacing: 1px;
+}
+
+/* "ALBUM" / "ARTISTA" in ottone, più spaziato */
+.hero-kicker {
+  color: var(--accent);
+  letter-spacing: 3px;
+}
+
+/* Bottoni Indietro/Avanti: marrone scuro con bordo e icona in ottone */
+.nav-btn {
+  --bs-btn-bg: #2a1a10;
+  --bs-btn-hover-bg: #3a281c;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+}
+
+/* "Log in": stesso stile dei bottoni Indietro/Avanti.
+   Nella home è un <button> che apre la modale di login, nelle altre pagine un link a index.html#login */
+.user-pill {
+  background: #2a1a10;
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  line-height: 1.5; /* i <button> hanno un'interlinea diversa dal testo: la uniformiamo alla pill "New user" */
+  text-decoration: none; /* fuori dalla home "Log in" è un link <a>: niente sottolineatura */
+  display: inline-block; /* il link prende il padding come il pulsante */
+  transition: background-color 0.15s, color 0.15s, box-shadow 0.15s, scale 0.1s;
+
+  /* Al passaggio del mouse: fondo in ottone tenue, testo più luminoso e un alone dorato */
+  &:hover {
+    background: rgb(201 162 39 / 0.15); /* ottone al 15% */
+    color: #f3dd8a; /* ottone chiaro */
+    box-shadow: 0 0 10px rgb(201 162 39 / 0.35);
+  }
+
+  /* Mentre si clicca si schiaccia leggermente */
+  &:active {
+    scale: 0.96;
+  }
+
+  /* Contorno solo con la tastiera, non con il clic del mouse */
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Contenitore del pulsante "New user" e della pill utente, affiancati */
+.user-action {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* Pulsante "New user": trasparente con bordo tratteggiato in ottone */
+.btn-new-user {
+  background: transparent;
+  border: 1px dashed var(--accent);
+  color: var(--text-primary);
+  padding: 6px 14px;
+  font-size: 13px;
+  transition: background-color 0.15s, color 0.15s;
+
+  &:hover {
+    background: rgb(201 162 39 / 0.12); /* ottone al 12% */
+    color: var(--accent);
+  }
+}
+
+/* Card come buste di dischi: bordo color legno e, con l'hover,
+   la card si alza di 3px con un'ombra sotto */
+.card {
+  border: 1px solid var(--border);
+  transition: background-color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+
+  &:hover {
+    transform: translateY(-3px);
+    box-shadow: 0 10px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+/* Tutte le copertine leggermente seppia (25%) e un po' più contrastate, come foto d'epoca */
+.card-image-wrap img,
+.album-cover img,
+.player-cover img {
+  filter: sepia(0.25) contrast(1.05);
+}
+
+/* Play del player come una manopola in ottone lucido.
+   Il play delle card resta trasparente (vedi .card-play) e quello grande
+   di album/artista è uguale al cuore accanto (vedi sotto). */
+.btn-play {
+  background: var(--brass);
+  color: #2a1a10;
+}
+
+/* Play del player: niente contorno di focus quando si clicca con il mouse.
+   Con la tastiera (tasto Tab) il contorno resta, grazie a :focus-visible,
+   così chi naviga senza mouse vede sempre dove si trova. */
+.btn-play {
+  &:focus:not(:focus-visible) {
+    outline: none;
+  }
+}
+
+/* Animazione di clic: mentre tieni premuto il tasto si abbassa (più piccolo e incassato);
+   quando lo rilasci torna su con un piccolo rimbalzo, come un tasto a molla.
+   Il rimbalzo lo fa la curva cubic-bezier, che supera di poco la misura finale e poi rientra. */
+.btn-play {
+  /* simbolo centrato e interlinea fissa: il tasto resta un cerchio anche con il ⏸ più grande */
+  display: grid;
+  place-items: center;
+  padding: 0;
+  line-height: 1;
+  transition:
+    scale 0.3s cubic-bezier(0.34, 1.56, 0.64, 1),
+    box-shadow 0.15s;
+
+  &:active {
+    scale: 0.86;
+    transition-duration: 0.08s; /* in discesa è rapido, come un clic */
+    box-shadow:
+      inset 0 3px 6px rgb(0 0 0 / 0.5),
+      inset 0 -1px 1px rgb(255 240 200 / 0.25);
+  }
+}
+
+/* Simbolo della pausa "incavato" nell'ottone (mentre il brano suona il tasto mostra ⏸).
+   Il colore è lo stesso del ▶ (marrone scuro, dalla regola .btn-play del tema).
+   Il Player nel JS mette aria-label="Pausa" quando l'audio suona: ci agganciamo a quello.
+   L'effetto inciso si fa con due ombre del testo: una scura sopra (il bordo dell'incavo
+   in ombra) e una chiara sotto (la luce che prende il bordo inferiore). */
+.btn-play[aria-label="Pausa"] {
+  font-size: 26px; /* nel font il simbolo ⏸ è piccolo: lo ingrandiamo */
+  text-shadow:
+    0 -1px 1px rgb(0 0 0 / 0.45),
+    0 1px 0 rgb(255 240 200 / 0.6);
+}
+
+/* Pulsanti grandi dell'hero (play, cuore, +) di album, artista e playlist:
+   cerchi uguali in ottone, con il bordo sottile e senza riempimento */
+.btn-play-big,
+.btn-fav-big,
+.btn-plus-big {
+  width: 44px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border-radius: 50%;
+  background: transparent;
+  font-size: 18px;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+}
+
+.btn-play-big {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  padding-left: 3px; /* il triangolo ▶ sembra centrato solo se spostato un po' a destra */
+
+  &:hover {
+    background: rgb(201 162 39 / 0.15); /* ottone al 15% */
+  }
+}
+
+/* Rinomina playlist (#rename-btn): ha la classe del play, ma dentro c'è la penna d'oca (#ico-edit).
+   Niente spostamento a destra (serve solo al triangolo) e icona un po' più grande */
+#rename-btn {
+  padding-left: 0;
+  font-size: 22px;
+}
+
+.btn-fav-big {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 24px; /* il simbolo del cuore è più piccolo del triangolo del play: lo ingrandiamo per pareggiarli */
+  line-height: 1;
+
+  &:hover {
+    background: rgb(201 162 39 / 0.15); /* ottone al 15%, come il play */
+  }
+
+  /* Tra i preferiti: cuore e bordo rosso mattone.
+     Il cuore pieno (♥) nel font è più piccolo di quello vuoto (♡): lo ingrandiamo un po' */
+  &.is-fav {
+    color: var(--danger);
+    border-color: var(--danger);
+    font-size: 30px;
+  }
+}
+
+/* X grande (elimina la playlist, pagina playlist): cerchio uguale a play e cuore.
+   Resta tenue (bordo legno, X beige) perché è un'azione da non premere per sbaglio:
+   diventa rosso mattone solo passandoci sopra */
+.btn-delete-big {
+  width: 44px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: Arial, sans-serif; /* la X del font con grazie sembra una lettera, non un'icona */
+  font-size: 16px;
+  line-height: 1;
+  transition: background-color 0.15s, color 0.15s, border-color 0.15s;
+
+  &:hover {
+    color: var(--danger);
+    border-color: var(--danger);
+    background: rgb(181 67 47 / 0.15); /* rosso mattone al 15% */
+  }
+}
+
+/* + grande (aggiungi l'album a una playlist): cerchio uguale a play e cuore, accanto al cuore */
+.btn-plus-big {
+  border: 1px solid var(--accent);
+  color: var(--accent);
+  font-size: 26px; /* il + nel font è sottile: lo ingrandiamo per pareggiarlo a ▶ e ♡ */
+  line-height: 1;
+
+  &:hover {
+    background: rgb(201 162 39 / 0.15); /* ottone al 15%, come play e cuore */
+  }
+}
+
+/* Barre di avanzamento e volume come un solco scavato nel legno
+   (sfondo scuro con un'ombra interna in alto) */
+.progress-bar,
+.volume-bar {
+  background: #1a0f09;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.8);
+}
+
+/* Riempimento delle barre in ottone, da scuro a chiaro */
+.progress-fill,
+.volume-fill {
+  background: linear-gradient(90deg, #7a5c12, var(--accent), #f3dd8a);
+}
+
+/* Brano in riproduzione nella tracklist: in ottone */
+.track-row.is-playing {
+  color: var(--accent);
+}
+
+/* Lente dentro il campo di ricerca, a sinistra.
+   Il contenitore .search-box fa da riferimento per la posizione dell'icona;
+   l'icona non intercetta i clic (pointer-events: none), così cliccandoci sopra
+   si scrive comunque nel campo. */
+.search-box {
+  position: relative;
+}
+
+.search-ico {
+  position: absolute;
+  left: 16px;
+  top: 50%;
+  translate: 0 -50%; /* centrata in verticale rispetto al campo */
+  font-size: 20px;
+  color: #8a7357; /* stesso marrone chiaro del testo segnaposto */
+  pointer-events: none;
+}
+
+/* Il testo parte più a destra, per lasciare spazio alla lente */
+.search-input {
+  padding-left: 44px;
+}
+
+/* Quando il campo è selezionato la lente diventa marrone scuro come il testo scritto.
+   :focus-within vale per il contenitore quando un elemento al suo interno ha il focus. */
+.search-box:focus-within .search-ico {
+  color: var(--text-input);
+}
+
+/* --- Barra di ricerca nell'header ---
+   Sta tra le frecce Indietro/Avanti e i pulsanti utente.
+   In tutte le pagine tranne la ricerca è un link a search.html (a.topbar-search) disegnato come il campo;
+   su search.html contiene il campo vero (#search-input). Le due versioni hanno lo stesso aspetto. */
+.topbar-search {
+  flex: 1; /* prende lo spazio libero... */
+  max-width: 420px; /* ...ma non oltre 420px */
+  min-width: 0; /* può restringersi sotto la larghezza del testo (che allora finisce con i puntini) */
+  margin: 0 auto 0 16px; /* 16px dalle frecce; il margine automatico a destra spinge i pulsanti utente in fondo */
+}
+
+/* Versione link: stessa pillola avorio del campo, con la lente e il testo segnaposto */
+a.topbar-search {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 16px 0 44px; /* a sinistra spazio per la lente */
+  border-radius: 999px;
+  background: var(--bg-input);
+  color: #8a7357; /* come il testo segnaposto */
+  font-size: 14px;
+  transition: box-shadow 0.15s;
+
+  /* testo su una riga, con i puntini se la barra è stretta */
+  & .topbar-search-text {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  /* al passaggio del mouse un sottile anello in ottone */
+  &:hover {
+    box-shadow: 0 0 0 2px rgb(201 162 39 / 0.5);
+  }
+
+  /* con la tastiera (Tab) il contorno di focus si vede */
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+}
+
+/* Versione campo (search.html): il campo prende tutta la larghezza della barra */
+.topbar-search .search-input {
+  max-width: none;
+  height: 40px;
+  padding-top: 0;
+  padding-bottom: 0;
+}
+
+/* Spazio minimo tra frecce, ricerca e pulsanti utente, anche quando l'header è stretto */
+.topbar {
+  gap: 8px;
+}
+
+/* Su schermi stretti nascondiamo "Log in" per lasciare spazio alla ricerca */
+@media (width < 768px) {
+  .topbar .user-pill {
+    display: none;
+  }
+}
+
+/* Testo segnaposto della ricerca in un marrone chiaro, leggibile sull'avorio */
+.search-input::placeholder {
+  color: #8a7357;
+}
+
+/* --- Immagine di riserva per gli artisti ---
+   L'API di iTunes non ha foto degli artisti. Nelle card rotonde degli artisti mettiamo come sfondo
+   un disco in vinile come il logo (file assets/img/placeholderArtist.png). Se c'è un'immagine vera la copre;
+   se l'immagine manca o ha il src vuoto, la nascondiamo e si vede il disco.
+   (La foto della pagina artista ha lo stesso sfondo nella sua regola, .artist-hero > img) */
+.card-image-wrap.round,
+.card-image-wrap:has(img[src*="theaudiodb"], img[src*="placeholderArtist"]),
+#row-artists .card-image-wrap {
+  background: url("../img/placeholderArtist.png") center / cover no-repeat, #1e1410;
+
+  & img:not([src]),
+  & img[src=""] {
+    display: none;
+  }
+}
+
+/* ============================ Icone ============================
+   Le icone sono SVG disegnati da noi e raccolti in uno "sprite" all'inizio di ogni pagina
+   (<svg> nascosto con i vari <symbol id="ico-...">).
+   Si usano così: <svg class="icon"><use href="#ico-home"></use></svg>
+   Sono a linea sottile, con le estremità arrotondate, e prendono il colore del testo
+   (currentColor): per cambiare colore a un'icona basta cambiare color al suo contenitore. */
+
+.icon {
+  width: 1em; /* grande quanto il testo intorno: si ridimensiona con font-size */
+  height: 1em;
+  fill: none; /* niente riempimento, solo il contorno */
+  stroke: currentColor; /* contorno dello stesso colore del testo */
+  stroke-width: 1.5; /* spessore della linea */
+  stroke-linecap: round; /* estremità delle linee arrotondate */
+  stroke-linejoin: round; /* angoli arrotondati */
+  vertical-align: -0.125em; /* allinea l'icona al testo */
+  flex-shrink: 0;
+}
+
+/* Icone della sidebar centrate nel loro spazio, un po' più grandi */
+.sidebar-nav .ico {
+  display: grid;
+  place-items: center;
+  font-size: 20px;
+}
+
+/* Frecce Indietro/Avanti */
+.nav-btn .icon {
+  font-size: 18px;
+}
+
+/* Comandi del player: icona centrata, in ottone al passaggio del mouse */
+.btn-ctrl {
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  padding: 4px;
+  transition: color 0.15s;
+
+  &:hover {
+    color: var(--accent);
+  }
+}
+
+/* --- Casuale e Ripeti accesi ---
+   Quando sono attivi l'icona diventa ottone e sotto compare un puntino, come nelle app musicali.
+   Il JS segna il pulsante acceso con aria-pressed="true" (e la classe is-active) */
+#btn-shuffle,
+#btn-repeat {
+  position: relative; /* il puntino si posiziona rispetto al pulsante */
+
+  &::after {
+    content: "";
+    position: absolute;
+    left: 50%;
+    bottom: -3px;
+    width: 4px;
+    aspect-ratio: 1;
+    translate: -50% 0;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0; /* spento: il puntino non si vede */
+    transition: opacity 0.15s;
+  }
+
+  &:is(.is-active, [aria-pressed="true"]) {
+    color: var(--accent);
+
+    &::after {
+      opacity: 1;
+    }
+  }
+}
+
+/* Al clic (anche con il mouse) il comando si "schiaccia" e attorno all'icona si accende
+   un cerchio d'ottone, come un tasto vero: si vede bene che il clic è arrivato.
+   Torna normale appena si lascia il tasto */
+.btn-ctrl {
+  border-radius: 50%; /* così sfondo e contorni sono tondi */
+  transition: color 0.15s, scale 0.1s, background-color 0.15s, box-shadow 0.15s;
+
+  &:active {
+    color: var(--accent);
+    background: rgb(201 162 39 / 0.22); /* ottone al 22% */
+    box-shadow: 0 0 0 3px rgb(201 162 39 / 0.35);
+    scale: 0.85;
+  }
+}
+
+/* Con la tastiera (Tab) si vede quale comando del player ha il focus:
+   anello d'ottone con un alone, ben visibile sul legno */
+.btn-ctrl:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  box-shadow: 0 0 10px 2px rgb(201 162 39 / 0.45);
+  color: var(--accent);
+}
+
+/* --- Copertina del player come la busta di un vinile consumata ---
+   Sopra l'immagine mettiamo un livello (::after) con i segni dell'usura,
+   e l'immagine stessa è più sbiadita delle altre copertine. */
+.player-cover {
+  position: relative; /* il ::after si posiziona rispetto alla copertina */
+  border-radius: 3px; /* angoli appena smussati, come cartone usato */
+  /* bordo chiaro sottile (spigoli sfregati) + ombra scura all'interno (bordi rovinati) */
+  box-shadow:
+    inset 0 0 0 1px rgb(243 230 200 / 0.18),
+    0 2px 6px rgb(0 0 0 / 0.5);
+
+  /* Colori sbiaditi dal tempo: più seppia, meno saturazione e un po' meno contrasto */
+  & img {
+    filter: sepia(0.45) saturate(0.75) contrast(0.92) brightness(0.95);
+  }
+
+  /* Livello dei segni dell'usura (cerchio, pieghe, angoli), sopra l'immagine.
+     I segni sono avorio semitrasparente, quindi si vedono sia sulle copertine
+     chiare sia su quelle scure. Le sfumature sono sovrapposte
+     (la prima scritta sta sopra): */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    pointer-events: none; /* non blocca i clic */
+    background:
+      /* 1. "ring wear": il cerchio chiaro lasciato dal disco dentro la busta */
+      radial-gradient(circle at 52% 50%, transparent 38%, rgb(243 230 200 / 0.16) 41%, transparent 45%),
+      /* 2. due pieghe sottili in diagonale */
+      linear-gradient(115deg, transparent 47%, rgb(243 230 200 / 0.14) 48%, transparent 49.5%),
+      linear-gradient(20deg, transparent 70%, rgb(243 230 200 / 0.1) 71%, transparent 72%),
+      /* 3. angoli consumati: più chiari agli angoli, come cartone sfregato */
+      radial-gradient(circle at 0 0, rgb(243 230 200 / 0.22), transparent 22%),
+      radial-gradient(circle at 100% 100%, rgb(243 230 200 / 0.16), transparent 20%),
+      radial-gradient(circle at 100% 0, rgb(243 230 200 / 0.1), transparent 16%);
+    /* bordi interni più scuri, come una busta rovinata ai lati */
+    box-shadow: inset 0 0 8px rgb(0 0 0 / 0.55);
+  }
+
+  /* Grana della carta: rumore generato con un filtro SVG (feTurbulence),
+     in un livello a parte e molto leggero (opacity), così non ingrigisce la copertina */
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: 1; /* sopra l'immagine */
+    border-radius: inherit;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='80' height='80'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+    opacity: 0.12;
+  }
+}
+
+/* Copertina del player: l'<img> creata dal JS resta nascosta finché non ha un src
+   (altrimenti il browser disegna il bordo dell'immagine mancante) */
+.player-cover img:not([src]),
+.player-cover img[src=""] {
+  display: none;
+}
+
+/* Icona del volume */
+.volume-ico {
+  display: grid;
+  place-items: center;
+  font-size: 18px;
+  color: var(--text-secondary);
+}
+
+/* ============================ Modali (struttura comune) e modale "New user" ============================
+   Struttura usata da tutte le modali che si aprono con la classe is-open sull'overlay
+   (New user, Login, Benvenuto, Impostazioni, Aggiungi a playlist),
+   più gli stili del form di registrazione (#register-modal). */
+
+/* Overlay: copre tutta la finestra con uno sfondo scuro e sfocato */
+.welcome-overlay {
+  position: fixed; /* fisso sulla finestra, non scorre con la pagina */
+  inset: 0; /* copre tutto lo schermo */
+  z-index: 1050; /* sopra la topbar sticky di Bootstrap (che ha 1020) */
+  display: none; /* nascosto finché non ha la classe is-open */
+  /* riquadro al centro dello schermo. "safe": se la modale è più alta della finestra,
+     invece di uscire in alto (dove non si può scorrere) parte dall'alto e si scorre */
+  place-items: safe center;
+  padding: 16px;
+  background: rgb(10 6 4 / 0.72); /* marrone quasi nero al 72% */
+  backdrop-filter: blur(3px); /* sfoca la pagina dietro */
+  overflow-y: auto; /* su schermi bassi la modale può scorrere */
+
+  /* --- Entrata e uscita animate ---
+     Il JS aggiunge e toglie solo la classe is-open: tutto il resto lo fa il CSS con le transizioni.
+     Il problema: display: none non si può animare, la modale sparirebbe di colpo.
+     La soluzione: "transition-behavior: allow-discrete" (qui scritto dentro transition)
+     fa aspettare al display la fine delle altre transizioni prima di diventare none.
+     Così chiudendo la modale prima sfuma, e solo dopo sparisce davvero.
+     Questa è l'USCITA (lo stato senza is-open): un po' più veloce dell'entrata. */
+  opacity: 0;
+  transition:
+    opacity 0.2s ease-in,
+    display 0.2s allow-discrete;
+
+  /* Riquadro chiuso: trasparente e 12px più in basso (uscendo scende e sfuma) */
+  & .welcome-box {
+    opacity: 0;
+    translate: 0 12px;
+    transition:
+      opacity 0.2s ease-in,
+      translate 0.2s ease-in;
+  }
+
+  /* Modale aperta (ENTRATA): l'overlay compare in dissolvenza e il riquadro sale al suo posto */
+  &.is-open {
+    display: grid;
+    opacity: 1;
+    transition:
+      opacity 0.25s ease-out,
+      display 0.25s allow-discrete;
+
+    & .welcome-box {
+      opacity: 1;
+      translate: 0 0;
+      transition:
+        opacity 0.3s ease-out,
+        translate 0.3s ease-out;
+    }
+  }
+}
+
+/* @starting-style = "da dove parte" l'animazione quando la modale passa da display: none a visibile.
+   Senza, il browser la mostrerebbe subito già nello stato finale e l'entrata non si vedrebbe. */
+@starting-style {
+  .welcome-overlay.is-open {
+    opacity: 0;
+  }
+
+  .welcome-overlay.is-open .welcome-box {
+    opacity: 0;
+    translate: 0 12px;
+  }
+}
+
+/* Foto della modale "Cosa ascolti di solito": entra come quella della modale "New user",
+   in dissolvenza e "mettendosi a fuoco" (da un po' più grande alla misura giusta) */
+#welcome-modal.is-open .welcome-box::before {
+  animation: welcome-photo-in 0.8s ease-out 0.1s both;
+}
+
+@keyframes welcome-photo-in {
+  from {
+    opacity: 0;
+    scale: 1.06;
+  }
+}
+
+/* Riquadro della modale: legno scuro sfumato con il profilo in ottone in alto */
+.welcome-box {
+  position: relative; /* il pulsante di chiusura si posiziona rispetto a questo */
+  width: min(640px, 100%); /* largo 640px, ma mai più dello schermo */
+  padding: 32px 36px 24px;
+  background: linear-gradient(180deg, var(--bg-elev), var(--bg-base));
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: var(--radius-lg);
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.7);
+}
+
+/* Pulsante × di chiusura, in alto a destra */
+.welcome-close {
+  position: absolute;
+  top: 14px;
+  right: 16px;
+  width: 32px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 20px;
+  line-height: 1;
+  transition: color 0.15s, border-color 0.15s;
+
+  &:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+  }
+}
+
+/* Intestazione: "NUOVO UTENTE" piccolo in ottone... */
+.welcome-kicker {
+  margin: 0 0 8px;
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 3px;
+  color: var(--accent);
+}
+
+/* ...titolo in Italiana... */
+.welcome-title {
+  margin: 0 0 6px;
+  font-family: var(--font-display);
+  font-weight: 400; /* Italiana ha un solo peso */
+  font-size: 38px;
+  letter-spacing: 1px;
+}
+
+/* ...e testo di spiegazione in beige */
+.welcome-text {
+  margin: 0 0 24px;
+  color: var(--text-secondary);
+}
+
+/* Righe del form: due campi affiancati (su mobile uno sotto l'altro, vedi in fondo) */
+.register-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 0 16px; /* nessuno spazio verticale, 16px tra le colonne */
+}
+
+/* Singolo campo: etichetta, input e messaggio di errore uno sotto l'altro */
+.register-field {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+/* Campo largo metà riga (data di nascita), allineato alle colonne sopra */
+.register-half {
+  width: calc(50% - 8px); /* metà riga meno metà dello spazio tra le colonne */
+}
+
+/* Etichette dei campi: piccole, maiuscole e spaziate */
+.welcome-label {
+  margin-bottom: 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 2px;
+  color: var(--text-secondary);
+}
+
+/* Campi di testo, email, password e data */
+.register-input {
+  width: 100%;
+  padding: 10px 14px;
+  background: rgb(0 0 0 / 0.25); /* leggermente più scuro del riquadro */
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  color: var(--text-primary);
+  font: inherit; /* stesso font del resto della pagina */
+  color-scheme: dark; /* calendario e icone del campo data in versione scura */
+  transition: border-color 0.15s, box-shadow 0.15s;
+
+  /* Campo selezionato: bordo in ottone con un alone */
+  &:focus {
+    outline: none;
+    border-color: var(--accent);
+    box-shadow: 0 0 0 3px rgb(201 162 39 / 0.25);
+  }
+
+  /* Campo non valido: bordo rosso mattone (quando il JS imposta aria-invalid="true") */
+  &[aria-invalid="true"] {
+    border-color: var(--danger);
+  }
+}
+
+/* Messaggi di errore sotto i campi. Hanno un'altezza minima anche quando sono vuoti:
+   così, quando compare un errore, il form non si sposta */
+.register-error {
+  min-height: 18px;
+  margin: 4px 0 8px;
+  font-size: 12px;
+  color: var(--danger);
+}
+
+/* Riga del consenso: checkbox + testo */
+.register-check {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 4px;
+  color: var(--text-secondary);
+
+  & input {
+    width: 18px;
+    height: 18px;
+    accent-color: var(--accent); /* la spunta della checkbox in ottone */
+    flex-shrink: 0;
+  }
+}
+
+/* Piede della modale: nota a sinistra, pulsanti a destra, con una linea sopra */
+.welcome-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap; /* su schermi stretti i pulsanti vanno sotto la nota */
+  margin-top: 8px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* "Tutti i campi sono obbligatori" */
+.register-note {
+  margin: 0;
+  font-style: italic;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* Pulsanti Annulla e Registrati, spinti a destra */
+.welcome-actions {
+  display: flex;
+  gap: 18px; /* spazio tra "Annulla" e il pulsante, che ha il filo esterno sporgente */
+  margin-left: auto;
+}
+
+/* "Annulla": solo testo, senza sfondo */
+.btn-skip {
+  background: transparent;
+  border: none;
+  padding: 10px 16px;
+  color: var(--text-secondary);
+  transition: color 0.15s;
+
+  &:hover {
+    color: var(--text-primary);
+  }
+}
+
+/* "Registrati" / "Continua": cornice doppia.
+   Niente riempimento e due fili con gli angoli arrotondati:
+   - dentro, il bordo (border): un filo sottile chiaro e quasi trasparente
+   - fuori, il contorno (outline) in ottone, staccato di 3px.
+   L'outline segue la curva del border-radius, così anche la cornice esterna è arrotondata.
+   Testo avorio, piccolo e molto spaziato. */
+.btn-continue {
+  background: transparent;
+  color: var(--text-primary); /* avorio */
+  border: 1px solid rgb(243 230 200 / 0.15); /* filo interno: avorio al 15% */
+  outline: 1.5px solid var(--accent); /* filo esterno in ottone */
+  outline-offset: 3px; /* distanza tra i due fili */
+  border-radius: 8px;
+  padding: 9px 26px;
+  font-size: 14px;
+  letter-spacing: 4px;
+  text-transform: uppercase; /* tutto maiuscolo; per averlo minuscolo basta togliere questa riga */
+
+  /* Al passaggio del mouse il testo diventa ottone */
+  &:hover {
+    color: var(--accent);
+  }
+
+  /* "Continua" è disattivato finché non si scelgono almeno tre generi o artisti */
+  &:disabled {
+    opacity: 0.4;
+    cursor: not-allowed;
+    color: var(--text-primary);
+  }
+}
+
+/* ============================ Modale "Cosa ascolti di solito" ============================
+   In alto una foto di vinili su uno scaffale (da Pexels) che sfuma nel legno del riquadro.
+   La foto è nel ::before del riquadro, quindi non serve nessun elemento in più nell'HTML. */
+#welcome-modal .welcome-box {
+  overflow: hidden; /* la foto segue gli angoli arrotondati del riquadro */
+  padding-top: 150px; /* i testi partono più in basso: sopra c'è la foto */
+  isolation: isolate; /* la foto con z-index -1 resta dentro il riquadro, sopra il suo sfondo */
+
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1; /* dietro ai testi */
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 230px;
+    /* Foto presa direttamente da Pexels: "Arte vintage, sfocatura, musica".
+       ?auto=compress&w=1000 = versione compressa larga 1000px, più leggera dell'originale */
+    background: url("https://images.pexels.com/photos/4491533/pexels-photo-4491533.jpeg?auto=compress&cs=tinysrgb&w=1000")
+        center 40% / cover no-repeat,
+      #4a3324; /* marrone mentre la foto si carica */
+    filter: sepia(0.35) saturate(0.85) contrast(1.05); /* tono d'epoca come le altre foto */
+    /* Dissolvenza verso il basso: piena in alto, trasparente in fondo (si vede il legno del riquadro) */
+    -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
+    mask-image: linear-gradient(to bottom, #000 35%, transparent);
+  }
+
+  /* il kicker in ottone, sopra la parte che sfuma, ha un'ombra per leggersi bene */
+  & .welcome-kicker,
+  & .welcome-title {
+    text-shadow: 0 2px 10px rgb(0 0 0 / 0.7);
+  }
+}
+
+/* Titoletti "Generi" e "Artisti" */
+#welcome-modal .welcome-label {
+  display: block;
+  margin: 18px 0 10px;
+  font-weight: 400;
+}
+
+/* Liste di generi e artisti: "chip" una accanto all'altra, che vanno a capo */
+.genre-list,
+.artist-list {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+
+  /* Ogni scelta (la crea new-user.js): pillola trasparente con il bordo color legno */
+  & > * {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    padding: 7px 16px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    background: rgb(0 0 0 / 0.2);
+    color: var(--text-secondary);
+    font: inherit;
+    cursor: pointer;
+    user-select: none; /* cliccando in fretta non si seleziona il testo */
+    transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+
+    &:hover {
+      color: var(--text-primary);
+      border-color: var(--accent);
+    }
+
+    /* Scelta selezionata: ottone. Copre i nomi di classe/attributo più comuni
+       che può usare new-user.js (is-selected, selected, active, aria-pressed) */
+    &.is-selected,
+    &.selected,
+    &.active,
+    &[aria-pressed="true"] {
+      color: #2a1a10;
+      background: var(--accent);
+      border-color: var(--accent);
+    }
+
+    &:focus-visible {
+      outline: 2px solid var(--accent);
+      outline-offset: 2px;
+    }
+  }
+
+  /* Se le chip degli artisti hanno una foto, diventa un cerchietto a sinistra del nome */
+  & img {
+    width: 26px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    object-fit: cover;
+    margin-left: -10px; /* la foto si avvicina al bordo sinistro della pillola */
+    filter: sepia(0.25);
+  }
+}
+
+/* "0 selezionati": piccolo e in corsivo come la nota del form */
+.welcome-count {
+  margin: 0;
+  font-style: italic;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* Su mobile la foto è più bassa */
+@media (width < 576px) {
+  #welcome-modal .welcome-box {
+    padding-top: 110px;
+
+    &::before {
+      height: 170px;
+    }
+  }
+}
+
+
+/* --- Modale "New user" con la foto a destra ---
+   Il form resta a sinistra; la foto (.register-photo) occupa la parte destra del riquadro,
+   da cima a fondo. Il bordo sinistro della foto sfuma nel legno del riquadro, così
+   le due sezioni si fondono invece di essere separate da una linea netta. */
+.register-box {
+  width: min(860px, 100%); /* più larga della modale base (640px): deve contenere anche la foto */
+  overflow: hidden; /* la foto non esce dagli angoli arrotondati del riquadro */
+  /* Due colonne: a sinistra tutti i contenuti, a destra uno spazio vuoto del 40%
+     dove si appoggia la foto (che è posizionata absolute, quindi non occupa la colonna).
+     minmax(0, 1fr) = la colonna del form prende tutto lo spazio rimasto, senza allargarsi oltre */
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 40%;
+  column-gap: 32px; /* distanza tra il form e l'inizio della foto */
+
+  /* tutti i figli (titoli, testo, form) vanno nella colonna di sinistra, uno sotto l'altro */
+  & > * {
+    grid-column: 1;
+  }
+}
+
+.register-photo {
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 44%; /* un po' più larga della colonna vuota: la parte che sfuma passa sotto il form */
+  /* Foto presa direttamente da Pexels (non scaricata nel progetto): "Vintage rivista vinile disco".
+     I parametri dopo il ? chiedono a Pexels una versione compressa larga 800px,
+     più leggera dell'originale (1944×2896). Il marrone sotto si vede finché la foto non è caricata
+     o se Pexels non risponde. */
+  background:
+    url("https://images.pexels.com/photos/7676528/pexels-photo-7676528.jpeg?auto=compress&cs=tinysrgb&w=800") center / cover no-repeat,
+    #4a3324;
+  filter: sepia(0.25) contrast(1.05); /* stesso tono seppia delle copertine */
+  pointer-events: none; /* non blocca i clic sui campi che le stanno vicino */
+
+  /* Sfumatura: la maschera decide quanto si vede della foto in ogni punto.
+     Da sinistra: trasparente (si vede il legno del riquadro) e poi, entro il 45%
+     della sua larghezza, piena. È questo il passaggio "trasparente" tra form e foto. */
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 45%);
+  mask-image: linear-gradient(to right, transparent, #000 45%);
+}
+
+/* Entrata della foto quando si apre la modale: compare in dissolvenza scivolando
+   leggermente da destra e "rimpicciolendo" appena, come una foto che si mette a fuoco.
+   - parte 0,1 secondi dopo il riquadro, così i due movimenti non si accavallano
+   - both: prima di partire resta nello stato iniziale (invisibile), dopo resta in quello finale */
+.welcome-overlay.is-open .register-photo {
+  animation: register-photo-in 0.7s ease-out 0.1s both;
+}
+
+@keyframes register-photo-in {
+  from {
+    opacity: 0;
+    translate: 24px 0; /* 24px più a destra */
+    scale: 1.06; /* 6% più grande */
+  }
+}
+
+/* Con "riduci movimento" attivo la foto compare senza animazione */
+@media (prefers-reduced-motion: reduce) {
+  .welcome-overlay.is-open .register-photo {
+    animation: none;
+  }
+}
+
+/* La × di chiusura finisce sopra la foto: le diamo un fondo scuro per farla leggere */
+.register-box .welcome-close {
+  z-index: 1; /* sopra la foto */
+  background: rgb(30 20 16 / 0.6);
+  border-color: rgb(243 230 200 / 0.3);
+  color: var(--text-primary);
+}
+
+/* Sotto i 768px la foto sarebbe una striscia troppo stretta: la togliamo
+   e il form torna a occupare tutta la larghezza */
+@media (width < 768px) {
+  .register-box {
+    grid-template-columns: minmax(0, 1fr); /* una sola colonna: niente spazio per la foto */
+  }
+
+  .register-photo {
+    display: none;
+  }
+}
+
+/* Modale su mobile: meno spazio interno, titolo più piccolo e campi uno sotto l'altro */
+@media (width < 576px) {
+  .welcome-box {
+    padding: 28px 20px 20px;
+  }
+
+  .welcome-title {
+    font-size: 30px;
+  }
+
+  .register-row {
+    grid-template-columns: 1fr;
+  }
+
+  .register-half {
+    width: 100%;
+  }
+}
+
+/* Niente animazioni di entrata e uscita per chi ha attivato "riduci movimento":
+   la modale compare e sparisce di colpo */
+@media (prefers-reduced-motion: reduce) {
+  .welcome-overlay,
+  .welcome-overlay .welcome-box,
+  .welcome-overlay.is-open,
+  .welcome-overlay.is-open .welcome-box {
+    transition: none;
+  }
+
+  #welcome-modal.is-open .welcome-box::before {
+    animation: none;
+  }
+}
+
+/* ============================ Modale "Impostazioni" ============================
+   Usa la struttura delle altre modali (welcome-overlay, welcome-box, is-open).
+   Tre riquadri: tema (tendina di Bootstrap), accessibilità, contenuti espliciti.
+   Gli interruttori sono checkbox vere: il JS legge se sono spuntate e mette le classi
+   a11y-... e hide-explicit su <html> (vedi la sezione "Accessibilità" qui sotto). */
+
+.settings-box {
+  width: min(460px, 100%);
+}
+
+/* Riquadro: bordo legno, sfondo appena più scuro */
+.settings-card {
+  margin-top: 12px;
+  padding: 2px 14px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-md);
+  background: rgb(0 0 0 / 0.18);
+}
+
+/* Riga: testo a sinistra, comando a destra, linea sottile tra una riga e l'altra.
+   Con gli interruttori la riga è una <label>: si può cliccare tutta */
+.settings-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 11px 0;
+  cursor: pointer;
+
+  & + & {
+    border-top: 1px solid var(--bg-elev-hover);
+  }
+
+  /* spiegazione sotto il nome (es. "Mostra i brani con l'etichetta E") */
+  & small {
+    display: block;
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--text-secondary);
+  }
+}
+
+/* --- Interruttore ---
+   È una checkbox vera (si usa anche da tastiera con Tab e spazio):
+   appearance: none toglie il quadratino del browser e la disegniamo noi.
+   La checkbox è la "pista", il ::before è il pallino che scorre. */
+.settings-switch {
+  appearance: none;
+  flex: none;
+  position: relative;
+  width: 38px;
+  height: 20px;
+  margin: 0;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--bg-elev-hover);
+  cursor: pointer;
+  transition: background-color 0.2s, border-color 0.2s;
+
+  &::before {
+    content: "";
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 14px;
+    aspect-ratio: 1;
+    border-radius: 50%;
+    background: var(--text-secondary);
+    transition: translate 0.2s, background-color 0.2s;
+  }
+
+  /* acceso: pista in ottone, pallino a destra */
+  &:checked {
+    background: var(--accent);
+    border-color: var(--accent);
+
+    &::before {
+      translate: 18px 0;
+      background: var(--text-input);
+    }
+  }
+
+  /* con la tastiera si vede quale interruttore ha il focus */
+  &:focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: 3px;
+  }
+}
+
+/* --- Tendina del tema: dropdown di Bootstrap ---
+   Pulsante con bordo in ottone e freccetta, menu in legno scuro */
+.settings-select {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-width: 170px;
+  padding: 6px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: transparent;
+  color: var(--text-primary);
+
+  /* la freccetta di Bootstrap, in ottone */
+  &::after {
+    color: var(--accent);
+  }
+}
+
+.settings-menu {
+  --bs-dropdown-bg: var(--bg-elev);
+  --bs-dropdown-border-color: var(--border);
+  --bs-dropdown-link-color: var(--text-primary);
+  --bs-dropdown-link-hover-bg: var(--bg-elev-hover);
+  --bs-dropdown-link-hover-color: var(--text-primary);
+  --bs-dropdown-link-active-bg: rgb(201 162 39 / 0.14);
+  --bs-dropdown-link-active-color: var(--accent);
+  --bs-dropdown-link-disabled-color: #7d6a55;
+  min-width: 320px;
+  padding: 5px;
+  border-top: 2px solid var(--accent);
+
+  /* Ogni voce è una griglia a tre colonne: nome | etichetta | ✓
+     Le colonne sono uguali per tutte le voci, quindi le etichette finiscono incolonnate
+     a destra e il ✓ ha sempre il suo posto (vuoto nelle voci non scelte) */
+  & .dropdown-item {
+    display: grid;
+    grid-template-columns: 1fr auto 14px;
+    align-items: center;
+    text-align: left; /* i <button> centrano il testo: il nome va a sinistra */
+    gap: 10px;
+    border-radius: 5px;
+  }
+
+  /* l'etichetta sempre nella seconda colonna, attaccata a destra */
+  & :is(.badge-default, .badge-soon) {
+    grid-column: 2;
+    justify-self: end;
+  }
+
+  /* ✓ accanto al tema in uso, nella terza colonna */
+  & .dropdown-item.active::after {
+    content: "✓";
+    grid-column: 3;
+    font-family: Arial, sans-serif;
+    text-align: center;
+  }
+}
+
+/* Etichetta "Coming soon" dei temi non ancora disponibili */
+.badge-soon {
+  padding: 1px 6px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--text-secondary);
+  font-size: 8.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* Etichetta "Predefinito" del tema Vintage: stessa forma di "Coming soon", ma in ottone */
+.badge-default {
+  padding: 1px 6px;
+  border: 1px solid var(--accent);
+  border-radius: 999px;
+  color: var(--accent);
+  font-size: 8.5px;
+  letter-spacing: 1px;
+  text-transform: uppercase;
+}
+
+/* "Le modifiche si applicano subito" */
+.settings-note {
+  margin: 14px 0 0;
+  font-size: 12px;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+/* ============================ Accessibilità (dalle Impostazioni) ============================
+   Il JS mette queste classi su <html> quando gli interruttori sono accesi:
+   - a11y-contrast      alto contrasto: nero, bianco e giallo
+   - a11y-large-text    testo più grande (+15%)
+   - a11y-reduce-motion niente animazioni
+   - hide-explicit      nasconde i brani espliciti (contenuti espliciti spento) */
+
+/* --- Alto contrasto ---
+   Cambiamo le variabili del tema: tutto ciò che le usa diventa nero, bianco e giallo.
+   Legno, venature e luci di sidebar, player e main sono disegnati a parte: li sostituiamo con colori pieni. */
+:root.a11y-contrast {
+  --bg-base: #000;
+  --bg-elev: #111;
+  --bg-elev-hover: #262626;
+  --bg-sidebar: #000;
+  --bg-player: #000;
+  --text-primary: #fff;
+  --text-secondary: #e6e6e6;
+  --accent: #ffd400;
+  --success: #ffd400;
+  --danger: #ff6b5a;
+  --border: #fff;
+  --bs-body-bg: #000;
+  --bs-body-color: #fff;
+
+  & .sidebar {
+    background: #000;
+    box-shadow: none;
+    border-right: 2px solid #fff;
+  }
+
+  & .player {
+    background: #000;
+    border-top-color: #ffd400;
+  }
+
+  & .main {
+    background: #000;
+  }
+
+  /* niente grana sulla copertina del player e sulla foto della home */
+  & .player-cover::before,
+  & .home-hero-bg::after {
+    display: none;
+  }
+
+  /* link e testi secondari sottolineati al passaggio, così si distinguono anche senza colore */
+  & a:hover {
+    text-decoration: underline;
+  }
+}
+
+/* --- Testo più grande (+15%) ---
+   Le pagine (tutto ciò che sta sotto la topbar) vengono ingrandite del 15% con zoom:
+   testi, card e pulsanti crescono insieme e restano in proporzione.
+   Sidebar e player hanno una larghezza fissa: lì ingrandiamo solo i testi. */
+:root.a11y-large-text {
+  --bs-body-font-size: 0.9375rem; /* 15px invece di 13px */
+
+  & .page {
+    zoom: 1.15;
+  }
+
+  & .sidebar-nav,
+  & .sidebar-list,
+  & .btn-new-playlist {
+    font-size: 1.15em;
+  }
+
+  & .player-title {
+    font-size: 15px;
+  }
+
+  & .player-artist {
+    font-size: 13px;
+  }
+}
+
+/* --- Niente animazioni ---
+   Durate quasi a zero invece di "none": così gli eventi di fine animazione partono lo stesso
+   (la chiusura del player aspetta "animationend" per svuotarsi) */
+:root.a11y-reduce-motion {
+  scroll-behavior: auto;
+
+  & *,
+  & *::before,
+  & *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* --- Contenuti espliciti spenti ---
+   Il JS segna card e righe dei brani espliciti con data-explicit="true": qui spariscono.
+   Il titolo del player è escluso: il brano che sta già suonando resta visibile */
+:root.hide-explicit [data-explicit="true"]:not(.player-title) {
+  display: none;
+}
+
+/* --- Etichetta "E" dei brani espliciti ---
+   Quadratino con il bordo in ottone e la E, prima del titolo di card e righe.
+   Sta prima e non dopo: i titoli lunghi vengono tagliati con i puntini e una E in fondo sparirebbe.
+   Non serve HTML: la disegna il ::before, solo sugli elementi con data-explicit="true".
+   Vale per card, righe di album/artista, titolo del player, brani delle playlist nella sidebar
+   e lista dei preferiti in Libreria */
+.card[data-explicit="true"] .card-title::before,
+.track-row[data-explicit="true"] .track-title::before,
+.player-title[data-explicit="true"]::before,
+#sidebar-playlists .dropdown-item[data-explicit="true"]::before,
+#library-favs-wrap .list-group-item[data-explicit="true"] .fw-semibold::before {
+  content: "E";
+  display: inline-grid;
+  place-items: center;
+  width: 14px;
+  height: 14px;
+  margin-right: 6px;
+  vertical-align: 0.2em; /* alza il quadratino: così il suo centro è all'altezza del centro delle lettere */
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  color: var(--accent);
+  font-family: Arial, sans-serif; /* la E senza grazie si legge meglio così piccola */
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+/* ============================ Modale "Condividi EpiTunes" ============================
+   Si apre cliccando il logo EpiTunes nella sidebar. Funziona senza JavaScript:
+   il logo è un <button> con popovertarget="share-modal" e la modale ha l'attributo popover.
+   Il browser la apre e la chiude da solo (anche con Esc o cliccando fuori).
+   L'aspetto è quello delle altre modali (classi welcome-box, welcome-title...). */
+
+/* Il logo ora è un pulsante: togliamo l'aspetto da pulsante del browser */
+button.brand {
+  width: 100%;
+  border: none;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  cursor: pointer;
+}
+
+/* La modale: il browser mette i popover al centro (inset: 0 + margin: auto);
+   qui annulliamo il resto dei suoi stili (bordo, sfondo bianco, testo nero, padding) */
+.share-box[popover] {
+  inset: 0;
+  margin: auto;
+  width: min(480px, calc(100% - 32px));
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  overflow: auto;
+  color: var(--text-primary);
+  padding-top: 170px; /* i testi partono più in basso: sopra c'è la foto */
+  isolation: isolate; /* la foto con z-index -1 resta dentro il riquadro */
+
+  /* Uscita: sfuma e scende di 12px; allow-discrete aspetta la fine prima di nasconderla */
+  opacity: 0;
+  translate: 0 12px;
+  transition:
+    opacity 0.2s ease-in,
+    translate 0.2s ease-in,
+    display 0.2s allow-discrete,
+    overlay 0.2s allow-discrete;
+
+  /* Entrata: compare in dissolvenza e sale al suo posto */
+  &:popover-open {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: 0.3s;
+    transition-timing-function: ease-out;
+  }
+
+  /* Foto in alto (Pexels: mani di una coppia che sfogliano il telefono), che sfuma verso il basso */
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 250px;
+    background: url("https://images.pexels.com/photos/11942864/pexels-photo-11942864.jpeg?auto=compress&cs=tinysrgb&w=1000")
+        center 45% / cover no-repeat,
+      #4a3324; /* marrone mentre la foto si carica */
+    filter: sepia(0.35) saturate(0.85) contrast(1.05); /* tono d'epoca come le altre foto */
+    -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
+    mask-image: linear-gradient(to bottom, #000 35%, transparent);
+  }
+
+  /* kicker e titolo sopra la parte che sfuma: un'ombra per leggerli bene */
+  & .welcome-kicker,
+  & .welcome-title {
+    text-shadow: 0 2px 10px rgb(0 0 0 / 0.7);
+  }
+
+  /* il messaggio un po' più grande e arioso, in corsivo: è una dedica */
+  & .welcome-text {
+    font-size: 15px;
+    font-style: italic;
+    line-height: 1.7;
+  }
+
+  /* sfondo scuro dietro la modale, come le altre (qui lo disegna il browser: ::backdrop) */
+  &::backdrop {
+    background: rgb(10 6 4 / 0.72);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    transition:
+      opacity 0.25s,
+      display 0.25s allow-discrete,
+      overlay 0.25s allow-discrete;
+  }
+
+  &:popover-open::backdrop {
+    opacity: 1;
+  }
+}
+
+@starting-style {
+  .share-box[popover]:popover-open {
+    opacity: 0;
+    translate: 0 12px;
+  }
+
+  .share-box[popover]:popover-open::backdrop {
+    opacity: 0;
+  }
+}
+
+/* Pulsanti in fondo, a destra */
+.share-actions {
+  justify-content: flex-end;
+  margin-top: 8px;
+}
+
+/* ============================ Player solo quando serve ============================
+   Il player compare solo dopo che è stato scelto un brano, e da lì resta visibile
+   (anche in pausa, altrimenti non ci sarebbe il tasto per farlo ripartire).
+   Come lo capiamo: quando parte un brano, il Player nel JS dà un'immagine (src)
+   alla copertina #player-cover-img. Finché la copertina non ha un'immagine,
+   la riga del player nella griglia è alta 0 e il contenuto prende tutta l'altezza. */
+.app:not(:has(#player-cover-img[src]:not([src=""]))) {
+  grid-template-rows: 1fr 0;
+}
+
+/* Il player non deve uscire dalla sua riga quando è alta 0 */
+.player {
+  overflow: hidden;
+  min-height: 0;
+}
+
+/* Quando compare, il player entra scorrendo dal basso.
+   L'animazione parte nel momento in cui la regola inizia a valere (primo brano scelto);
+   se per qualche motivo non partisse, il player è comunque al suo posto. */
+.app:has(#player-cover-img[src]:not([src=""])) .player {
+  animation: player-in 0.45s ease-out;
+}
+
+@keyframes player-in {
+  from {
+    transform: translateY(100%); /* parte da sotto il bordo dello schermo */
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .app:has(#player-cover-img[src]:not([src=""])) .player {
+    animation: none;
+  }
+}
+
+/* --- Freccia giù per nascondere il player ---
+   Sta nell'angolo in alto a destra del player, fuori dalle tre colonne,
+   così resta visibile anche su mobile (dove la colonna del volume è nascosta) */
+.player {
+  position: relative; /* punto di riferimento per la freccia */
+}
+
+.btn-close-player {
+  position: absolute;
+  top: 6px;
+  right: 8px;
+  font-size: 18px;
+  opacity: 0.6;
+  transition: opacity 0.15s, translate 0.15s;
+
+  /* Con l'hover la freccia scende un po', per suggerire che il player andrà giù */
+  &:hover,
+  &:focus-visible {
+    opacity: 1;
+    translate: 0 2px;
+  }
+}
+
+/* --- Linguetta con la freccia su per espandere il player ---
+   Sporge sopra il bordo in ottone del player, al centro, come la maniglia di un cassetto.
+   È nascosta e compare solo quando il mouse passa sul player.
+
+   Il player ha overflow: hidden (serve quando la sua riga è alta 0 e il player è nascosto),
+   che taglierebbe la linguetta perché esce dal player. Quindi, solo mentre il player
+   è visibile (la copertina ha un'immagine), lasciamo uscire il contenuto. */
+.app:has(#player-cover-img[src]:not([src=""])) .player {
+  overflow: visible;
+}
+
+.btn-expand-player {
+  position: absolute;
+  bottom: 100%; /* appoggiata sopra il player: copre il bordo in ottone e ci si attacca */
+  left: 50%;
+  z-index: 2; /* sopra il contenuto del main */
+  width: 44px;
+  height: 16px;
+  padding: 0;
+  display: grid;
+  place-items: center;
+  border: none;
+  border-radius: var(--radius-sm) var(--radius-sm) 0 0; /* arrotondata solo sopra */
+  background: var(--accent); /* ottone, come il bordo del player */
+  color: var(--bg-base); /* freccia scura sull'ottone */
+  font-size: 14px;
+  cursor: pointer;
+  box-shadow: 0 -3px 8px rgb(0 0 0 / 0.35); /* leggera ombra verso l'alto */
+
+  translate: -50% 0; /* la centra in orizzontale */
+
+  /* Nascosta: invece di spostarla (finirebbe sopra il player), la "tagliamo" con clip-path.
+     inset(alto destra basso sinistra) = quanto tagliare da ogni lato:
+     tagliata al 100% dall'alto non si vede niente. Quando compare, il taglio scende a 0
+     e la linguetta si scopre dal basso verso l'alto, come se uscisse da dietro il bordo.
+     I -10px ai lati e in alto lasciano visibile l'ombra. */
+  clip-path: inset(100% -10px 0 -10px);
+  transition: clip-path 0.2s ease-out, height 0.15s;
+
+  & .icon {
+    transition: translate 0.15s;
+  }
+
+  /* Con il mouse sulla linguetta si allunga verso l'alto e la freccia sale, come per "tirarla su" */
+  &:hover {
+    height: 20px;
+
+    & .icon {
+      translate: 0 -1px;
+    }
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--text-primary);
+    outline-offset: 2px;
+  }
+}
+
+/* Compare (si scopre dal basso) quando il mouse è sul player,
+   oppure quando ci si arriva con il tasto Tab */
+.player:hover .btn-expand-player,
+.btn-expand-player:focus-visible {
+  clip-path: inset(-10px -10px 0 -10px);
+}
+
+/* Su telefoni e tablet non c'è il passaggio del mouse: la linguetta resta sempre visibile */
+@media (hover: none) {
+  .btn-expand-player {
+    clip-path: inset(-10px -10px 0 -10px);
+  }
+}
+
+/* --- Uscita del player ---
+   Il JS aggiunge .is-closing: il player scende sotto il bordo dello schermo e sfuma.
+   Il selettore è lungo apposta: è quello dell'animazione di entrata con in più .is-closing,
+   così è più specifico e la sua animazione sostituisce quella di entrata.
+   forwards: a fine animazione il player resta nella posizione finale (fuori schermo)
+   finché il JS non lo svuota e la sua riga nella griglia si chiude. */
+.app:has(#player-cover-img[src]:not([src=""])) .player.is-closing {
+  animation: player-out 0.35s ease-in forwards;
+  pointer-events: none; /* niente click mentre sta uscendo */
+}
+
+@keyframes player-out {
+  to {
+    transform: translateY(100%);
+    opacity: 0;
+  }
+}
+
+/* Con le animazioni ridotte l'uscita è quasi istantanea.
+   Non usiamo "none": il JS aspetta la fine dell'animazione (animationend) per svuotare il player */
+@media (prefers-reduced-motion: reduce) {
+  .app:has(#player-cover-img[src]:not([src=""])) .player.is-closing {
+    animation-duration: 0.01s;
+  }
+}
+
+/* --- Nomi degli artisti cliccabili (card e player) ---
+   Sono link (<a class="artist-link">) alla pagina dell'artista.
+   Di base restano come il testo intorno (colore e niente sottolineatura, vedi la regola "a" in alto);
+   con l'hover diventano avorio e sottolineati, come nei player musicali. */
+.artist-link[href] {
+  transition: color 0.15s;
+
+  &:hover {
+    color: var(--text-primary);
+    text-decoration: underline;
+    text-underline-offset: 2px; /* sottolineatura un po' staccata dal testo */
+  }
+
+  &:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+    border-radius: 2px;
+  }
+}
+
+/* ============================ Pagina artista: social, biografia e album ============================
+   L'hero dell'artista ha tre parti: foto | testi e pulsanti | biografia (a destra).
+   Se non c'è spazio per tutte e tre sulla stessa riga, la biografia va sotto (flex-wrap). */
+.artist-hero {
+  flex-wrap: wrap;
+}
+
+/* Icone di sito e social: cerchi grandi come il play, con bordo e colore tenui.
+   Al passaggio del mouse diventano ottone, come il play */
+.btn-social {
+  width: 44px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: Arial, sans-serif; /* se dentro c'è una lettera (es. "F"), senza grazie come un logo */
+  font-size: 15px;
+  font-weight: 700;
+  text-decoration: none;
+  cursor: pointer;
+  transition: color 0.15s, border-color 0.15s, background-color 0.15s;
+
+  /* l'icona dello sprite (se c'è) un po' più grande della lettera */
+  & .icon {
+    font-size: 18px;
+  }
+
+  &:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    background: rgb(201 162 39 / 0.12);
+  }
+
+  /* Facebook: al posto della lettera "F" scritta dal JS c'è una "f" disegnata a linea, come le altre icone.
+     font-size: 0 nasconde la lettera; il ::before è un quadratino colorato con currentColor
+     e ritagliato a forma di "f" dalla maschera (mask), quindi cambia colore insieme al bottone */
+  &[aria-label^="Facebook"] {
+    position: relative; /* il ::before si centra rispetto al bottone */
+    font-size: 0;
+
+    &::before {
+      content: "";
+      /* al centro esatto del cerchio: la "F" nascosta occupa comunque una riga della griglia
+         e spingerebbe l'icona in alto, quindi la togliamo dal flusso */
+      position: absolute;
+      inset: 0;
+      margin: auto;
+      width: 22px;
+      aspect-ratio: 1;
+      background: currentColor;
+      -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 4h-1.5A3.5 3.5 0 0 0 11 7.5V20'/%3E%3Cpath d='M8 10.5h7'/%3E%3C/svg%3E") center / contain no-repeat;
+      mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23000' stroke-width='1.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 4h-1.5A3.5 3.5 0 0 0 11 7.5V20'/%3E%3Cpath d='M8 10.5h7'/%3E%3C/svg%3E") center / contain no-repeat;
+    }
+  }
+
+  /* Social non disponibile (l'artista non ce l'ha): spento, tratteggiato, niente effetto al passaggio.
+     Il JS lo segna con aria-disabled="true" (oppure disabled, se è un <button>) */
+  &:is([aria-disabled="true"], :disabled) {
+    /* colori più tenui invece di opacity: con opacity anche la nuvoletta diventerebbe trasparente */
+    color: rgb(191 169 138 / 0.4);
+    border-color: rgb(191 169 138 / 0.3);
+    border-style: dashed;
+    cursor: not-allowed;
+
+    &:hover {
+      color: rgb(191 169 138 / 0.4);
+      border-color: rgb(191 169 138 / 0.3);
+      background: transparent;
+    }
+  }
+}
+
+/* ============================ Tooltip (nuvoletta al passaggio del mouse) ============================
+   Solo CSS, per qualsiasi elemento con l'attributo data-tooltip="testo":
+   il testo lo prende il ::after con attr(data-tooltip) e lo mostra sopra l'elemento.
+   Si usa data-tooltip e non title: con title comparirebbe anche il tooltip grigio del browser.
+   Compare anche con la tastiera (Tab), non solo con il mouse. */
+[data-tooltip] {
+  position: relative; /* la nuvoletta si posiziona rispetto all'elemento */
+
+  &::after {
+    content: attr(data-tooltip);
+    position: absolute;
+    z-index: 30;
+    left: 50%;
+    bottom: calc(100% + 10px); /* sopra l'elemento, con un po' di spazio */
+    translate: -50% 4px; /* parte 4px più in basso: entrando sale un po' */
+    padding: 6px 10px;
+    border: 1px solid var(--border);
+    border-top: 2px solid var(--accent); /* profilo in ottone, come le modali */
+    border-radius: var(--radius-sm);
+    background: var(--bg-elev);
+    box-shadow: 0 6px 16px rgb(0 0 0 / 0.5);
+    color: var(--text-primary);
+    font-family: "Libre Baskerville", Georgia, serif;
+    font-size: 12px;
+    font-weight: 400;
+    letter-spacing: normal;
+    text-transform: none;
+    white-space: nowrap;
+    opacity: 0;
+    pointer-events: none; /* la nuvoletta non blocca i clic */
+    transition: opacity 0.15s, translate 0.15s;
+  }
+
+  &:is(:hover, :focus-visible)::after {
+    opacity: 1;
+    translate: -50% 0;
+  }
+}
+
+/* Pulsante "Leggi di più" (apre la modale della biografia): solo testo in ottone, maiuscolo e spaziato */
+.bio-more {
+  margin-top: 14px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  color: var(--accent);
+  font-size: 12px;
+  letter-spacing: 2px;
+  text-transform: uppercase;
+
+  &:hover {
+    text-decoration: underline;
+    text-underline-offset: 4px;
+  }
+}
+
+/* --- Biografia creata da artist.js: <aside class="bio-aside"> con dentro
+   l'anteprima (<p class="bio-text">) e il pulsante "Leggi di più" (<button class="bio-more">) ---
+   A destra, senza riquadro, allineata a destra.
+   Il titolo "Biografia" lo aggiunge il CSS (::before), perché nell'HTML non c'è */
+.bio-aside {
+  flex: 1 1 320px;
+  max-width: 440px;
+  min-width: 0;
+  margin-left: auto; /* la spinge fino al bordo destro */
+  text-align: right;
+
+  &::before {
+    content: "Biografia";
+    display: block;
+    margin-bottom: 10px;
+    font-family: var(--font-display);
+    font-size: 24px;
+    letter-spacing: 1px;
+  }
+}
+
+/* Anteprima: al massimo 6 righe, poi i puntini (...); il testo intero è nella modale */
+.bio-text {
+  margin: 0;
+  color: var(--text-primary);
+  line-height: 1.7;
+  white-space: pre-line; /* tiene gli a capo della biografia di TheAudioDB */
+  display: -webkit-box;
+  -webkit-line-clamp: 6;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* --- Modale della biografia (#bio-modal in artist.html) ---
+   Si apre con "Leggi di più": il pulsante ha popovertarget="bio-modal", quindi la apre il browser
+   (e la chiude con la X, con Esc o cliccando fuori). Il JS mette solo foto, nome e testo.
+   Aspetto come la modale "Condividi": foto in alto che sfuma, poi kicker, titolo e testo */
+.bio-modal[popover] {
+  inset: 0;
+  margin: auto;
+  width: min(560px, calc(100% - 32px));
+  height: fit-content;
+  max-height: calc(100dvh - 32px);
+  overflow: auto; /* biografia lunga: scorre dentro la modale, non la pagina */
+  scrollbar-width: none; /* scorre ancora (rotellina, dito, tastiera), ma la barra non si vede */
+  color: var(--text-primary);
+  padding-top: 170px; /* i testi partono più in basso: sopra c'è la foto */
+  isolation: isolate; /* la foto con z-index -1 resta dentro il riquadro */
+
+  /* Uscita: sfuma e scende di 12px; allow-discrete aspetta la fine prima di nasconderla */
+  opacity: 0;
+  translate: 0 12px;
+  transition:
+    opacity 0.2s ease-in,
+    translate 0.2s ease-in,
+    display 0.2s allow-discrete,
+    overlay 0.2s allow-discrete;
+
+  /* Entrata: compare in dissolvenza e sale al suo posto */
+  &:popover-open {
+    opacity: 1;
+    translate: 0 0;
+    transition-duration: 0.3s;
+    transition-timing-function: ease-out;
+  }
+
+  /* la barra nascosta anche su Safari e sui browser più vecchi */
+  &::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* kicker e titolo sopra la parte che sfuma: un'ombra per leggerli bene */
+  & .welcome-kicker,
+  & .welcome-title {
+    text-shadow: 0 2px 10px rgb(0 0 0 / 0.7);
+  }
+
+  /* la X resta leggibile anche sopra la foto */
+  & .welcome-close {
+    background: rgb(0 0 0 / 0.45);
+  }
+
+  /* sfondo scuro dietro la modale, come le altre */
+  &::backdrop {
+    background: rgb(10 6 4 / 0.72);
+    backdrop-filter: blur(3px);
+    opacity: 0;
+    transition:
+      opacity 0.25s,
+      display 0.25s allow-discrete,
+      overlay 0.25s allow-discrete;
+  }
+
+  &:popover-open::backdrop {
+    opacity: 1;
+  }
+}
+
+@starting-style {
+  .bio-modal[popover]:popover-open {
+    opacity: 0;
+    translate: 0 12px;
+  }
+
+  .bio-modal[popover]:popover-open::backdrop {
+    opacity: 0;
+  }
+}
+
+/* Foto dell'artista in alto, che sfuma verso il basso (stesso tono d'epoca delle altre foto) */
+.bio-modal-img {
+  position: absolute;
+  z-index: -1;
+  top: 0;
+  left: 0;
+  width: 100%;
+  height: 250px;
+  object-fit: cover;
+  object-position: center 25%; /* tiene in vista il viso */
+  background: #4a3324; /* marrone mentre la foto si carica */
+  filter: sepia(0.35) saturate(0.85) contrast(1.05);
+  -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent);
+  mask-image: linear-gradient(to bottom, #000 35%, transparent);
+}
+
+/* Testo intero della biografia, con i suoi a capo */
+.bio-modal-text {
+  margin: 0;
+  color: var(--text-primary);
+  font-size: 15px;
+  line-height: 1.8;
+  white-space: pre-line;
+}
+
+/* Main stretto: la biografia va sotto, larga quanto la pagina e allineata a sinistra */
+@container main (width < 1000px) {
+  .bio-aside {
+    flex-basis: 100%;
+    max-width: none;
+    margin-left: 0;
+    text-align: left;
+  }
+}
+
+/* ============================ Giradischi (player espanso) ============================
+   Si apre dalla linguetta sopra il player (#btn-expand-player): il JS aggiunge is-open a #expandPlayer.
+   Occupa lo spazio sopra il player, che resta visibile e usabile sotto.
+   Mentre il brano suona il JS aggiunge is-playing: il vinile gira e il braccio si appoggia sul disco;
+   in pausa il disco si ferma e il braccio torna fuori, accanto al piatto. */
+
+/* Overlay: copre la pagina tranne la riga del player (alta 90px) */
+.turntable-overlay {
+  position: fixed;
+  inset: 0 0 90px 0;
+  z-index: 1040; /* sopra la pagina, sotto il player (vedi più in basso) */
+  display: none;
+  padding: 24px 3vw;
+  background: rgb(10 6 4 / 0.6);
+  backdrop-filter: blur(3px);
+
+  /* entrata e uscita come le altre modali: dissolvenza, e il riquadro sale dal player */
+  opacity: 0;
+  transition:
+    opacity 0.25s ease-in,
+    display 0.25s allow-discrete;
+
+  & .turntable-box {
+    translate: 0 40px;
+    transition: translate 0.25s ease-in;
+  }
+
+  &.is-open {
+    display: block;
+    opacity: 1;
+    transition:
+      opacity 0.3s ease-out,
+      display 0.3s allow-discrete;
+
+    & .turntable-box {
+      translate: 0 0;
+      transition: translate 0.35s ease-out;
+    }
+  }
+}
+
+@starting-style {
+  .turntable-overlay.is-open {
+    opacity: 0;
+  }
+
+  .turntable-overlay.is-open .turntable-box {
+    translate: 0 40px;
+  }
+}
+
+/* Riquadro: legno scuro con la luce calda, il profilo in ottone in alto e il giradischi al centro */
+.turntable-box {
+  position: relative;
+  height: 100%;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  border: 1px solid var(--border);
+  border-top: 3px solid var(--accent);
+  border-radius: 20px;
+  background:
+    radial-gradient(ellipse 55% 70% at 50% 45%, rgb(255 190 110 / 0.12), transparent 70%),
+    radial-gradient(ellipse 120% 100% at 50% 50%, transparent 55%, rgb(0 0 0 / 0.55)),
+    linear-gradient(180deg, var(--bg-elev), var(--bg-base));
+  box-shadow: 0 30px 80px rgb(0 0 0 / 0.7);
+}
+
+/* Freccia giù in alto a destra: chiude */
+.turntable-close {
+  position: absolute;
+  top: 18px;
+  right: 20px;
+  width: 40px;
+  aspect-ratio: 1;
+  display: grid;
+  place-items: center;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 50%;
+  background: transparent;
+  color: var(--text-secondary);
+  font-size: 20px;
+  transition: color 0.15s, border-color 0.15s, translate 0.15s;
+
+  &:hover {
+    color: var(--accent);
+    border-color: var(--accent);
+    translate: 0 2px;
+  }
+}
+
+/* Il player resta sopra l'overlay e la linguetta resta visibile, con la freccia girata in giù:
+   lo stesso tasto che apre il giradischi lo chiude */
+.app:has(#expandPlayer.is-open) {
+  & .player {
+    z-index: 1045;
+  }
+
+  & .btn-expand-player {
+    clip-path: inset(-10px -10px 0 -10px);
+
+    & .icon {
+      rotate: 180deg;
+    }
+  }
+}
+
+/* --- Il giradischi ---
+   Tutte le misure interne sono in percentuale: il giradischi si rimpicciolisce
+   con la finestra e resta in proporzione. Largo al massimo 640px,
+   e mai più alto dello spazio disponibile sopra il player. */
+.turntable {
+  position: relative;
+  width: min(640px, 100%, calc((100dvh - 230px) * 1.14));
+  aspect-ratio: 1.14;
+  border: 1px solid #2a170c;
+  border-radius: 18px;
+  /* legno: venature sottili (le prime due righe) sopra una sfumatura di noce */
+  background:
+    repeating-linear-gradient(92deg, rgb(0 0 0 / 0.1) 0 2px, transparent 2px 9px),
+    repeating-linear-gradient(88deg, rgb(255 220 170 / 0.05) 0 1px, transparent 1px 13px),
+    linear-gradient(160deg, #6b3f22, #4a2a16 55%, #3a200f);
+  box-shadow:
+    inset 0 2px 0 rgb(255 220 170 / 0.15),
+    inset 0 -8px 18px rgb(0 0 0 / 0.45),
+    0 24px 50px rgb(0 0 0 / 0.6);
+}
+
+/* Piatto: il cerchio grigio con il bordo metallico su cui appoggia il vinile */
+.turntable-platter {
+  position: absolute;
+  left: 5.6%;
+  top: 50%;
+  width: 73.4%;
+  aspect-ratio: 1;
+  translate: 0 -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #2a2a2a 0 60%, #9a9a9a 60.5% 61.5%, #1a1a1a 62%);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 0.6), inset 0 0 0 3px #555;
+
+  /* Riflessi della luce sui solchi: stanno sul piatto e non sul vinile,
+     così restano fermi mentre il disco gira sotto (come una luce vera) */
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 2%;
+    z-index: 1;
+    border-radius: 50%;
+    pointer-events: none;
+    background: conic-gradient(from 20deg,
+        transparent 0 8%, rgb(255 255 255 / 0.1) 12%, transparent 18% 50%,
+        rgb(255 255 255 / 0.08) 58%, transparent 66%);
+  }
+}
+
+/* Vinile: solchi fatti con cerchi ripetuti, un anello più chiaro attorno all'etichetta.
+   Gira come il logo: un giro ogni 1,8 secondi (33 giri al minuto), in pausa finché non suona */
+.turntable-vinyl {
+  position: absolute;
+  inset: 2%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, transparent 0 33%, rgb(255 255 255 / 0.05) 33.4%, transparent 34%),
+    repeating-radial-gradient(circle, #121212 0 1.4px, #1d1d1d 1.4px 2.6px),
+    #111;
+  box-shadow: inset 0 0 0 6px #0c0c0c;
+  animation: spin-record 1.8s linear infinite paused;
+}
+
+/* Etichetta al centro: la copertina del brano, ritagliata tonda.
+   Senza copertina resta un'etichetta in ottone */
+.turntable-label {
+  position: absolute;
+  inset: 31%;
+  width: 38%;
+  height: 38%;
+  object-fit: cover;
+  border-radius: 50%;
+  background: radial-gradient(circle at 35% 30%, #f3dd8a, #c9a227 45%, #7a5c12);
+  box-shadow: 0 0 0 3px #0b0b0b, 0 0 0 5px rgb(201 162 39 / 0.5);
+}
+
+/* Foro centrale, sopra la copertina */
+.turntable-vinyl::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 3%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  border-radius: 50%;
+  background: radial-gradient(circle, #ddd 0 35%, #777 40%, #333);
+  box-shadow: 0 0 0 2px #0b0b0b;
+}
+
+/* Base del braccio: perno in ottone */
+.turntable-arm-base {
+  position: absolute;
+  right: 6.6%;
+  top: 8.2%;
+  width: 13.4%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #f3dd8a, #c9a227 45%, #7a5c12);
+  box-shadow: 0 6px 14px rgb(0 0 0 / 0.5);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: 30%;
+    border-radius: 50%;
+    background: #2a1a10;
+  }
+}
+
+/* Braccio: un'asta in ottone che ruota attorno al perno (transform-origin in alto, al centro).
+   In pausa è quasi verticale, fuori dal disco; quando suona ruota e appoggia la puntina sul vinile.
+   La transizione lo fa muovere piano, come un braccio vero */
+.turntable-arm {
+  position: absolute;
+  left: 86.7%; /* centro del perno */
+  top: 15.9%;
+  width: 1.6%;
+  height: 53.5%;
+  translate: -50% 0;
+  transform-origin: 50% 0;
+  rotate: 3deg;
+  border-radius: 5px;
+  background: linear-gradient(90deg, #8a6a1c, #f3dd8a 45%, #9b7a22);
+  transition: rotate 0.7s ease-in-out;
+}
+
+/* Testina con la puntina, in fondo al braccio: si muove con lui perché ne è figlia */
+.turntable-head {
+  position: absolute;
+  left: 50%;
+  bottom: -14%;
+  width: 340%;
+  height: 17%;
+  translate: -50% 0;
+  border: 1px solid var(--accent);
+  border-radius: 6px;
+  background: linear-gradient(90deg, #2a1a10, #4a2f1d);
+}
+
+/* Spia (accesa solo mentre suona) e manopola in basso a destra */
+.turntable-led {
+  position: absolute;
+  right: 18.8%;
+  bottom: 10.7%;
+  width: 1.4%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: #5a3d28;
+  transition: background-color 0.3s, box-shadow 0.3s;
+}
+
+.turntable-knob {
+  position: absolute;
+  right: 8.8%;
+  bottom: 7.8%;
+  width: 6.9%;
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: radial-gradient(circle at 40% 35%, #f3dd8a, #c9a227 45%, #7a5c12);
+}
+
+/* --- In riproduzione (classe is-playing messa dal JS) --- */
+.turntable-overlay.is-playing {
+  & .turntable-vinyl {
+    animation-play-state: running;
+  }
+
+  & .turntable-arm {
+    rotate: 24deg;
+  }
+
+  & .turntable-led {
+    background: #ffb347;
+    box-shadow: 0 0 10px #ffb347;
+  }
+}
+
+/* ============================ Accessibilità generale ============================ */
+
+/* "Vai al contenuto": primo link della pagina, invisibile finché non ci si arriva con Tab.
+   Chi usa la tastiera salta sidebar e topbar e va dritto alla pagina (al <main id="contenuto">) */
+.skip-link {
+  position: fixed;
+  z-index: 2000;
+  top: 12px;
+  left: 12px;
+  padding: 10px 16px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: var(--bg-elev);
+  color: var(--text-primary);
+  font-weight: 700;
+  text-decoration: none;
+  translate: 0 -200%; /* fuori dallo schermo, in alto */
+  transition: translate 0.15s;
+
+  &:focus {
+    translate: 0 0; /* con il focus scende e si vede */
+  }
+}
+
+/* il main riceve il focus dal link qui sopra: niente contorno, è un'area e non un pulsante */
+.main:focus {
+  outline: none;
+}
+
+/* Focus da tastiera per tutti i link, pulsanti e campi che non hanno già un loro stile:
+   anello in ottone. :where() ha "forza" zero, quindi gli stili più specifici restano */
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Chi nel sistema operativo ha scelto "riduci movimento" ha le animazioni ridotte anche qui,
+   senza dover accendere l'interruttore nelle Impostazioni (stesse regole di a11y-reduce-motion) */
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* ============================ Responsive ============================ */
+
+/* Container queries: guardano la larghezza del main, non quella della finestra.
+   Così funzionano bene anche quando la sidebar occupa parte dello schermo. */
+
+/* Main più stretto di 720px: nell'hero copertina e testi vanno uno sotto l'altro
+   e la copertina si rimpicciolisce */
+@container main (width < 720px) {
+  .album-hero,
+  .playlist-hero,
+  .artist-hero {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+
+  .album-cover,
+  .artist-hero > img {
+    width: 160px;
+  }
+}
+
+/* Main più stretto di 540px: card più piccole (almeno 140px invece di 180px),
+   così ne stanno di più per riga */
+@container main (width < 540px) {
+  .grid {
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  }
+}
+
+/* Media queries: guardano la larghezza della finestra.
+   Usano i breakpoint di Bootstrap (576px = sm, 768px = md), più 956px per l'hero di album, artista e playlist. */
+
+/* Tablet (sotto i 768px): sidebar stretta (80px) con le sole icone */
+@media (width < 768px) {
+  .app {
+    grid-template-columns: 80px 1fr;
+  }
+
+  .sidebar {
+    /* nascondiamo titoli e liste (preferiti e playlist).
+       I testi di logo, link e "Nuova playlist" invece li nascondiamo solo alla vista
+       (regola qui sotto, tra 576 e 768px): così i lettori di schermo leggono ancora il nome del link */
+    & .sidebar-section-title,
+    & .sidebar-list {
+      display: none;
+    }
+
+    /* icone dei link (e del pulsante nuova playlist) centrate */
+    & .sidebar-nav a,
+    & .sidebar-nav button,
+    & .btn-new-playlist {
+      justify-content: center;
+      padding: 10px 0;
+    }
+  }
+
+  /* anche la lista delle playlist (la sua regola usa l'id, quindi va nascosta con l'id) */
+  #sidebar-playlists {
+    display: none;
+  }
+}
+
+/* Tablet: testi di logo, link e "Nuova playlist" invisibili ma presenti per i lettori di schermo
+   (con display: none sparirebbero anche per loro e la voce direbbe solo "link") */
+@media (576px <= width < 768px) {
+  .sidebar {
+    & .brand-text,
+    & .sidebar-nav a span:not(.ico),
+    & .sidebar-nav button span:not(.ico),
+    & .btn-new-playlist-text {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
+
+/* Tablet: dei titoli "Le tue playlist" e "I tuoi preferiti" resta solo l'icona, cliccabile
+   (porta alla sezione della Libreria), centrata e grande come le icone dei link sopra.
+   Solo tra 576 e 768px: sotto i 576px la sidebar è il pannello, dove i titoli tornano interi */
+@media (576px <= width < 768px) {
+  .sidebar .sidebar-section-title {
+    display: flex;
+    justify-content: center;
+    margin: 4px 0;
+
+    & a {
+      justify-content: center;
+      width: 100%;
+      padding: 10px 0;
+      border-radius: var(--radius-sm);
+      color: var(--text-secondary);
+
+      &:hover {
+        color: var(--text-primary);
+        background: var(--bg-elev-hover);
+      }
+    }
+
+    & .ico {
+      font-size: 18px;
+    }
+
+    /* il testo non si vede, ma resta per i lettori di schermo: è il nome del link */
+    & a span:not(.ico) {
+      position: absolute;
+      width: 1px;
+      height: 1px;
+      overflow: hidden;
+      clip-path: inset(50%);
+      white-space: nowrap;
+    }
+  }
+}
+
+/* --- Testata di playlist, album e artista su mobile e tablet (fino a 956px) ---
+   Copertina grande al centro; sotto, a sinistra "PLAYLIST", titolo e brani,
+   a destra i pulsanti, con il play all'estremità (vicino al pollice, come nelle app musicali) */
+@media (width <= 956px) {
+  .playlist-hero,
+  .album-hero,
+  .artist-hero {
+    flex-direction: column;
+    align-items: center; /* copertina al centro */
+
+    & .album-cover {
+      width: min(240px, 65vw);
+    }
+
+    /* foto rotonda dell'artista: un po' più piccola, perché intorno ha gli anelli del vinile */
+    & > img {
+      width: min(200px, 55vw);
+    }
+
+    /* testi e pulsanti: griglia a due colonne, testi a sinistra e pulsanti a destra */
+    & .hero-meta {
+      align-self: stretch; /* larga quanto la pagina, non solo quanto i testi */
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto;
+      column-gap: 12px;
+      row-gap: 6px;
+
+      & > :not(.hero-actions) {
+        grid-column: 1; /* kicker, titolo e sottotitolo uno sotto l'altro, a sinistra */
+      }
+    }
+
+    /* pulsanti nella colonna di destra, allineati in basso con i testi.
+       row-reverse li mostra al contrario: il play finisce a destra (playlist: X e play; album: +, cuore e play) */
+    & .hero-actions {
+      grid-column: 2;
+      grid-row: 1 / span 3;
+      align-self: end;
+      flex-direction: row-reverse;
+      padding: 0;
+    }
+
+    /* pulsanti un po' più piccoli: con i tre dell'album resta più spazio al titolo */
+    & :is(.btn-play-big, .btn-fav-big, .btn-plus-big, .btn-delete-big, .btn-social) {
+      width: 38px;
+    }
+
+    & .hero-actions {
+      gap: 10px;
+    }
+
+    /* album: cuore prima del + (con row-reverse l'ordine è al contrario:
+       order: 1 manda il cuore in fondo alla fila, cioè a sinistra) */
+    & .btn-fav-big {
+      order: 1;
+    }
+  }
+}
+
+/* ============================ Sidebar a pannello (mobile) ============================
+   La sidebar ha l'attributo HTML popover: il pulsante ☰ (popovertarget="sidebar-drawer")
+   la apre e la chiude senza JavaScript. Tocca fuori dal pannello o premi Esc: si chiude da solo.
+
+   Il browser dà agli elementi popover alcuni stili suoi (position: fixed, bordo, margini,
+   sfondo bianco, testo nero) e li nasconde quando sono chiusi. Le regole qui sotto
+   riportano la sidebar al suo aspetto normale; i nostri stili vincono sempre su quelli
+   del browser, quindi su tablet e desktop la sidebar resta al suo posto nella griglia. */
+.sidebar[popover] {
+  position: static;
+  inset: auto;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: none;
+  color: inherit;
+}
+
+/* Il ☰ e la × del pannello esistono solo su mobile */
+.menu-btn,
+.drawer-close {
+  display: none;
+}
+
+@media (width >= 576px) {
+  /* su tablet e desktop la sidebar è sempre visibile, anche se come popover è "chiusa" */
+  .sidebar[popover] {
+    display: block;
+  }
+}
+
+@media (width < 576px) {
+  /* ☰ nella topbar, a sinistra delle frecce: stesso cerchio di Indietro/Avanti */
+  .menu-btn {
+    display: grid;
+    place-items: center;
+    width: 32px;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1px solid var(--accent);
+    border-radius: 50%;
+    background: #2a1a10;
+    color: var(--accent);
+    font-size: 18px;
+
+    /* niente contorno quando lo si tocca; con la tastiera (Tab) il contorno resta */
+    &:focus:not(:focus-visible) {
+      outline: none;
+    }
+  }
+
+  /* Pannello: fisso a sinistra, alto quanto lo schermo.
+     Posizione e misure stanno sul pannello anche da chiuso (non solo con :popover-open):
+     così mentre si chiude resta al suo posto e scivola via a sinistra, invece di
+     tornare per un attimo nella pagina (era quello il lampo strano) */
+  .sidebar[popover] {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: min(280px, 85vw);
+    height: 100dvh;
+    box-shadow: 8px 0 24px rgb(0 0 0 / 0.6);
+
+    /* Uscita: scivola a sinistra in 0.4s, parte piano, accelera e rallenta alla fine.
+       allow-discrete: come per le modali, il pannello sparisce solo a fine animazione */
+    translate: -100% 0;
+    transition:
+      translate 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+      display 0.4s allow-discrete,
+      overlay 0.4s allow-discrete;
+
+    /* Entrata: entra veloce e rallenta mentre arriva */
+    &:popover-open {
+      translate: 0 0;
+      transition-timing-function: cubic-bezier(0.2, 0.8, 0.2, 1);
+    }
+  }
+
+  /* Punto di partenza dell'entrata: fuori dallo schermo a sinistra */
+  @starting-style {
+    .sidebar[popover]:popover-open {
+      translate: -100% 0;
+    }
+  }
+
+  /* Sfondo dietro il pannello: solo scurito, senza sfocatura.
+     Si scurisce e si schiarisce insieme al pannello, invece di sparire di colpo */
+  .sidebar[popover]::backdrop {
+    background-color: rgb(10 6 4 / 0);
+    transition:
+      background-color 0.4s ease,
+      display 0.4s allow-discrete,
+      overlay 0.4s allow-discrete;
+  }
+
+  .sidebar[popover]:popover-open::backdrop {
+    background-color: rgb(10 6 4 / 0.6);
+  }
+
+  @starting-style {
+    .sidebar[popover]:popover-open::backdrop {
+      background-color: rgb(10 6 4 / 0);
+    }
+  }
+
+  /* × in alto a destra del pannello */
+  .drawer-close {
+    display: grid;
+    place-items: center;
+    position: absolute;
+    top: 18px;
+    right: 14px;
+    width: 32px;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1px solid var(--border);
+    border-radius: 50%;
+    background: transparent;
+    color: var(--text-secondary);
+    font-size: 20px;
+    line-height: 1;
+
+    &:focus:not(:focus-visible) {
+      outline: none;
+    }
+  }
+
+  /* Dentro il pannello c'è spazio: la sidebar torna completa
+     (annulla la sidebar "a icone" del tablet: testi, titoli, preferiti e playlist di nuovo visibili) */
+  .sidebar {
+    & .brand-text,
+    & .sidebar-section-title,
+    & .sidebar-list,
+    & .sidebar-nav a span:not(.ico),
+    & .sidebar-nav button span:not(.ico),
+    & .btn-new-playlist-text {
+      display: revert;
+    }
+
+    & .sidebar-list,
+    & .sidebar-section-title {
+      display: flex;
+    }
+
+    & .sidebar-nav a,
+    & .sidebar-nav button,
+    & .btn-new-playlist {
+      justify-content: flex-start;
+      padding: 8px 12px;
+    }
+  }
+
+  /* Playlist: sul telefono a destra del pannello non c'è spazio,
+     quindi il menu dei brani si apre SOTTO la playlist, dentro il pannello */
+  #sidebar-playlists {
+    display: flex; /* di nuovo visibile nel pannello (sul tablet è nascosta) */
+
+    & .dropdown {
+      flex-wrap: wrap; /* il menu va a capo, sotto titolo e X */
+    }
+
+    & .dropdown-menu.show {
+      position: static !important;
+      translate: none;
+      width: 100% !important;
+      max-height: none;
+      box-shadow: none;
+      order: 3; /* dopo il titolo e la X */
+    }
+
+    & .dropdown-toggle::after {
+      rotate: 45deg; /* la freccetta punta in basso */
+    }
+
+    & .dropdown-toggle[aria-expanded="true"]::after {
+      rotate: 225deg; /* menu aperto: punta in alto */
+      translate: 0 2px;
+    }
+
+    /* niente hover sul telefono: la X resta sempre visibile */
+    & .btn-outline-danger {
+      opacity: 1;
+    }
+  }
+}
+
+/* Mobile (sotto i 576px): la sidebar diventa il pannello qui sopra,
+   la griglia ha una colonna sola e il player passa a due colonne senza il volume */
+@media (width < 576px) {
+  .app {
+    grid-template-columns: 1fr;
+    grid-template-areas:
+      "main"
+      "player";
+  }
+
+  .player {
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+  }
+
+  .player-right {
+    display: none;
+  }
+}
+
+/* ============================ Modale "Aggiungi a playlist" ============================
+   La costruisce showPlaylistModal() in helper.js quando si clicca un "+".
+   Usa le classi delle altre modali (welcome-overlay, welcome-box, welcome-kicker, welcome-title,
+   welcome-close); qui ci sono solo le parti sue: larghezza, righe delle playlist e "Nuova playlist" */
+
+/* Viene creata già con is-open: @starting-style fa comunque l'entrata (sfuma e sale) */
+@starting-style {
+  .playlist-modal-overlay.is-open {
+    opacity: 0;
+
+    & .welcome-box {
+      opacity: 0;
+      translate: 0 12px;
+    }
+  }
+}
+
+/* Riquadro più stretto delle altre modali e titolo più piccolo */
+.pl-modal-box {
+  width: min(420px, 100%);
+  color: var(--text-primary);
+  padding: 28px 24px 20px;
+
+  & .welcome-title {
+    margin-bottom: 18px;
+    font-size: 30px;
+  }
+}
+
+/* Elenco delle playlist: se sono tante scorre dentro la modale */
+.pl-modal-list {
+  display: grid;
+  gap: 8px;
+  max-height: 300px;
+  margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+
+/* Una playlist: copertina | nome e numero di brani | + */
+.pl-modal-item {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 12px 8px 8px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: transparent;
+  color: var(--text-primary);
+  text-align: left;
+  transition: border-color 0.15s, background-color 0.15s;
+
+  /* il + a destra, in ottone */
+  & .ico {
+    margin-left: auto;
+    color: var(--accent);
+    font-size: 18px;
+  }
+
+  &:hover {
+    border-color: var(--accent);
+    background: rgb(201 162 39 / 0.08);
+  }
+}
+
+/* Copertina del primo brano; se la playlist è vuota resta un riquadro scuro */
+.pl-modal-cover {
+  width: 40px;
+  aspect-ratio: 1;
+  flex-shrink: 0;
+  border-radius: 4px;
+  background: var(--bg-elev);
+  object-fit: cover;
+}
+
+.pl-modal-info {
+  display: grid;
+  min-width: 0; /* senza questo i nomi lunghi non si accorciano coi puntini */
+}
+
+.pl-modal-name {
+  font-weight: 700;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.pl-modal-count {
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+/* Messaggio quando non ci sono playlist da mostrare */
+.pl-modal-empty {
+  padding: 8px 0;
+  font-style: italic;
+  color: var(--text-secondary);
+}
+
+/* "Nuova playlist": riga tratteggiata in ottone, alta come le altre righe */
+.pl-modal-new,
+.pl-modal-input {
+  width: 100%;
+  min-height: 50px;
+  padding: 8px 12px;
+  border-radius: 8px;
+}
+
+.pl-modal-new {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border: 1px dashed var(--accent);
+  background: transparent;
+  color: var(--accent);
+  transition: background-color 0.15s;
+
+  & .ico {
+    font-size: 18px;
+  }
+
+  &:hover {
+    background: rgb(201 162 39 / 0.08);
+  }
+}
+
+/* Il campo per il titolo prende il posto della riga tratteggiata */
+.pl-modal-input {
+  border: 1px solid var(--accent);
+  background: rgb(0 0 0 / 0.25);
+  color: var(--text-primary);
+
+  &::placeholder {
+    color: var(--text-secondary);
+  }
+
+  &:focus {
+    outline: none;
+    box-shadow: 0 0 0 3px rgb(201 162 39 / 0.25);
+  }
+}
+
+/* ============================ Modale di login ============================
+   Ha solo due campi: la larghezza delle altre modali (640px) era troppa.
+   Il 30% in meno: 640px → 450px (e mai più dello schermo) */
+#login-modal .welcome-box {
+  width: min(450px, 100%);
+}
+
+/* Più spazio tra i campi Email e Password: nella modale di registrazione lo crea
+   il messaggio d'errore sotto ogni campo, qui quel messaggio non c'è */
+#login-modal .register-field + .register-field {
+  margin-top: 20px;
+}
+
+/* ============================ Tema stagionale (natalizio) ============================
+   Si attiva dalle Impostazioni (Tema → Stagionale): il JS mette data-theme="stagionale" su <html>.
+   Per ora il tema stagionale è quello di Natale.
+   I colori restano quelli vintage; si aggiungono solo le decorazioni:
+   1) neve accumulata sopra il player
+   2) il logo diventa una pallina di Natale rossa che gira sul suo asse
+   3) giradischi con agrifoglio nell'angolo e lucine lungo la base
+   4) neve che cade sulla home per 5 secondi, una volta sola (.xmas-snow in index.html)
+   Con "Riduci animazioni" (o il "riduci movimento" del sistema) pallina, lucine e neve restano ferme */
+
+/* --- 1. Neve sopra il player ---
+   Neve accumulata sul bordo in ottone del player: una fila di cumuli bassi appoggiati sopra il bordo,
+   di due misure diverse sovrapposte, così sembrano irregolari invece che tutti uguali.
+   Sta fuori dal player (bottom: 100%): si vede perché, a player visibile, l'overflow è visible */
+:root[data-theme="stagionale"] .player::before {
+  content: "";
+  position: absolute;
+  bottom: 100%;
+  left: 0;
+  right: 0;
+  z-index: 1; /* sopra il main, sotto la linguetta del giradischi (z-index 2) */
+  height: 6px;
+  pointer-events: none; /* non copre niente di cliccabile */
+  background:
+    /* strato continuo alla base, così tra un cumulo e l'altro non resta il vuoto */
+    linear-gradient(#f4f1ea, #f4f1ea) 0 100% / 100% 2px no-repeat,
+    /* cumuli schiacciati: ellissi larghe e basse invece di cerchi */
+    radial-gradient(16px 5px at 50% 100%, #f4f1ea 95%, transparent) 0 100% / 34px 6px repeat-x,
+    radial-gradient(10px 3.5px at 50% 100%, #f4f1ea 95%, transparent) 17px 100% / 22px 4px repeat-x;
+  filter: drop-shadow(0 -1px 2px rgb(0 0 0 / 0.3)); /* un'ombra leggera sopra i cumuli */
+}
+
+/* --- 2. Logo: pallina di Natale ---
+   Il vinile del logo è disegnato nel ::before di .brand-mark: qui lo ridisegniamo come pallina,
+   rossa con un'onda bianca a metà, come le palline decorate a mano.
+   Gira solo con il mouse sopra, e non come un disco (niente rotate): a scorrere è l'onda,
+   da destra a sinistra, così sembra che giri sul suo asse verticale.
+   Quando il mouse esce l'onda si ferma dove si trova (paused) */
+:root[data-theme="stagionale"] .brand-mark {
+  animation: none; /* niente rotazione del disco durante l'hover */
+
+  &::before {
+    background:
+      /* riflesso di luce in alto a sinistra */
+      radial-gradient(circle at 32% 28%, rgb(255 255 255 / 0.6) 0 9%, transparent 10%),
+      /* onda bianca: tanti archetti (anelli tagliati a metà) messi in fila, uno ogni 8px */
+      radial-gradient(circle at 50% 0, transparent 0 3px, #f4f1ea 3px 4.2px, transparent 4.8px) 0 12px / 8px 6px repeat-x,
+      /* la pallina rossa, più scura verso il bordo */
+      radial-gradient(circle at 40% 35%, #e0443f, #a3171c 70%, #6e0d10);
+    animation: bauble-spin 1.6s linear infinite paused;
+  }
+
+  /* gancio dorato in cima */
+  &::after {
+    content: "";
+    position: absolute;
+    top: -4px;
+    left: 50%;
+    width: 8px;
+    height: 6px;
+    translate: -50% 0;
+    border-radius: 2px;
+    background: #c9a227;
+  }
+}
+
+/* Con il mouse sopra l'onda scorre (lo stile vintage lì spegne l'animazione: la riaccendiamo) */
+:root[data-theme="stagionale"] .brand:hover .brand-mark::before {
+  animation: bauble-spin 1.6s linear infinite running;
+}
+
+/* l'onda scorre di un archetto (8px): poi ricomincia uguale, senza scatti */
+@keyframes bauble-spin {
+  to {
+    background-position: 0 0, -8px 12px, 0 0;
+  }
+}
+
+/* --- 3. Giradischi decorato ---
+   Agrifoglio nell'angolo in alto a destra (due foglie e tre bacche, disegnati in SVG)
+   e un filo di lucine lungo la base che brillano piano */
+:root[data-theme="stagionale"] .turntable {
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: 2;
+    top: -3%;
+    right: -2%;
+    width: 16%;
+    aspect-ratio: 1.4;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 70 50'%3E%3Cpath d='M35 28C25 10 8 14 2 20c6 1 7 6 4 9 5-1 9 3 8 8 6-4 14-6 21-9z' fill='%232e6b3f'/%3E%3Cpath d='M35 28c10-18 27-14 33-8-6 1-7 6-4 9-5-1-9 3-8 8-6-4-14-6-21-9z' fill='%233a7d4c'/%3E%3Ccircle cx='31' cy='25' r='5' fill='%23c4262c'/%3E%3Ccircle cx='40' cy='23' r='5' fill='%23d6383a'/%3E%3Ccircle cx='36' cy='32' r='5' fill='%23b01e24'/%3E%3C/svg%3E") center / contain no-repeat;
+    filter: drop-shadow(0 3px 4px rgb(0 0 0 / 0.5));
+  }
+
+  /* lucine: un SVG con tre lampadine (oro, rosso, verde) ripetuto in orizzontale */
+  &::after {
+    content: "";
+    position: absolute;
+    left: 4%;
+    right: 4%;
+    bottom: -7px;
+    height: 14px;
+    pointer-events: none;
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 60 14'%3E%3Cpath d='M0 4q10 6 20 0t20 0 20 0' fill='none' stroke='%23222' stroke-width='1.2'/%3E%3Ccircle cx='10' cy='8' r='4' fill='%23e8c35a'/%3E%3Ccircle cx='30' cy='8' r='4' fill='%23e0443f'/%3E%3Ccircle cx='50' cy='8' r='4' fill='%234caf6e'/%3E%3C/svg%3E") 0 0 / 60px 14px repeat-x;
+    filter: drop-shadow(0 0 4px rgb(255 200 120 / 0.6)); /* alone, come se fossero accese */
+    animation: lights-glow 1.6s ease-in-out infinite alternate;
+  }
+}
+
+@keyframes lights-glow {
+  to {
+    opacity: 0.55;
+  }
+}
+
+/* --- 4. Neve sulla home: una volta sola, 5 secondi ---
+   Nascosta in tutti gli altri temi. I fiocchi partono appena la neve compare
+   (all'apertura della home, o quando si sceglie il tema stando nella home).
+   "forwards" li lascia fermi all'ultimo fotogramma, cioè invisibili: così non ricominciano */
+.xmas-snow {
+  display: none;
+}
+
+:root[data-theme="stagionale"] .xmas-snow {
+  display: block;
+  position: fixed;
+  inset: 0;
+  z-index: 1040; /* sopra la pagina, sotto le modali (1050) */
+  overflow: hidden;
+  pointer-events: none; /* non blocca i clic */
+  /* dopo 5 secondi il contenitore sparisce del tutto, anche se un fiocco fosse in ritardo */
+  animation: snow-end 5s step-end forwards;
+
+  & span {
+    position: absolute;
+    top: -24px;
+    left: var(--x);
+    font-size: var(--size);
+    line-height: 1;
+    color: #fff;
+    opacity: 0;
+    text-shadow: 0 0 4px rgb(255 255 255 / 0.6);
+    animation: snow-fall var(--dur) linear var(--delay) forwards;
+  }
+}
+
+/* scende fino in fondo allo schermo, si sposta un po' di lato e gira mezzo giro;
+   compare all'inizio e sfuma alla fine */
+@keyframes snow-fall {
+  0% {
+    opacity: 0;
+  }
+
+  10%,
+  80% {
+    opacity: 0.85;
+  }
+
+  100% {
+    opacity: 0;
+    transform: translate(var(--dx), 105vh) rotate(180deg);
+  }
+}
+
+@keyframes snow-end {
+  to {
+    visibility: hidden;
+  }
+}
+
+/* Movimento ridotto: niente neve, pallina e lucine ferme */
+@media (prefers-reduced-motion: reduce) {
+  :root[data-theme="stagionale"] {
+    & .xmas-snow {
+      display: none;
+    }
+
+    & .brand-mark::before,
+    & .turntable::after {
+      animation: none;
+    }
+  }
+}
+
+:root[data-theme="stagionale"].a11y-reduce-motion .xmas-snow {
+  display: none;
+}
